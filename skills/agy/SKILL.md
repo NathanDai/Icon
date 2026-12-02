@@ -3,11 +3,11 @@ name: agy
 description: "Delegate work to Google Antigravity's `agy` CLI (successor to gemini-cli) and bring the result back. Use when the user explicitly asks agy, antigravity or gemini (by name or slash command, in any language) for a second opinion, review, research or analysis of code or non-code material, for prose (docs, Obsidian notes, articles, reports), or for an image, and to continue an agy thread or image from this conversation. Also use when Claude as Commander, not as a delegated subagent, dispatches exploration, writing work or a review to AGY under the global CLAUDE.md Worker Router, even if the user named no tool. Not for a mere mention of agy or Gemini (e.g. the Gemini API in a codebase), for requests that name no tool unless the Router sends them to AGY, or for implementation, bug fixes and rescue work routed to Codex (`codex:rescue`)."
 ---
 
-Verified against agy 1.5.16 (2026-11-24).
+Model list checked with agy 1.5.21 (2026-12-02). See the CLI reference for historical test results.
 
-# agy — delegate to Google Antigravity (multi-model)
+# agy — delegate to Google Antigravity
 
-Delegate a prompt to **Antigravity's `agy` CLI** and bring the result back. agy is Google's agentic CLI and the sanctioned successor to gemini-cli's individual tier (which Google deprecated) — it authenticates with a free Google account and routes to several models (Gemini, Claude Opus/Sonnet 5.5, GPT-OSS), but this setup uses **only `Gemini 4 Neon (High)`**. The user keeps Claude Code open while another model handles the side task.
+Delegate a prompt to **Antigravity's `agy` CLI** and bring the result back. agy authenticates with a Google account. This skill uses **`Gemini 4 Carbon (High)`** for every AGY role.
 
 ## When to use
 
@@ -18,11 +18,11 @@ Trigger on:
 - second opinions / parallel checks when agy/gemini is named — code, and **non-coding**: "have agy review this email", "see what gemini thinks of this plan", "让 gemini 给第二意见"
 - "continue with agy", "resume with gemini", "/agy resume" — resume the matching conversation (see [Topic-aware sessions](#topic-aware-sessions-this-conversation-only))
 - "use agy to create an image / illustration of X", "have gemini illustrate this" — image generation, **only when agy/gemini is named** (see [Images](#images))
-- **Router dispatch** — Claude decides, per global CLAUDE.md「外部 Worker Router」, to send work to AGY: prose writing (articles, reports, Obsidian notes — see [Writing work](#writing-work)), a review where AGY is the next reviewer in the Writer / Reviewer chain, or exploration / root cause / long logs and technical docs (skills, runbooks, config docs, README fact/parameter/rule updates) when the Router falls back to AGY — those two default to Codex `gpt-6.2-sol`. All AGY roles use `Gemini 4 Neon (High)`. The user doesn't have to name agy; the Router is the authority on *when* and *which model*, this skill on *how* to call it.
+- **Router dispatch** — Claude decides, per global CLAUDE.md「外部 Worker Router」, to send work to AGY: prose writing (articles, reports, Obsidian notes — see [Writing work](#writing-work)), a review where AGY is the next reviewer in the Writer / Reviewer chain, or exploration / root cause / long logs and technical docs (skills, runbooks, config docs, README fact/parameter/rule updates) when the Router falls back to AGY — those two default to Codex `gpt-6.2-sol`. All AGY roles use `Gemini 4 Carbon (High)`. The user doesn't have to name agy; the Router is the authority on *when* and *which model*, this skill on *how* to call it.
 
 **Division of labor:** agy/gemini is the consult and writing path — second opinions, review, research, analysis, prose writing (articles, reports, Obsidian notes), images, and exploration and technical docs when the Router falls back to AGY. Implementation, bug fixes, code-execution loops and rescue work go to Codex (`codex:rescue`), per global CLAUDE.md's router; agy is not used to change code.
 
-**Model:** use `Gemini 4 Neon (High)` whether the user says agy, antigravity or gemini (see [Parameters](#parameters--default-and-proceed)). If the user asks for a Claude model or GPT via agy, say the Claude/GPT pool's quota is too small and offer Neon; GPT work belongs to Codex.
+**Model:** use `Gemini 4 Carbon (High)` whether the user says agy, antigravity or gemini (see [Parameters](#parameters--default-and-proceed)). If the user asks for a Claude model or GPT via agy, say the Claude/GPT pool's quota is too small and offer Carbon. GPT work belongs to Codex.
 
 Do NOT trigger for:
 - Anything where the user wants Claude itself to do the work ("you write it", "don't delegate this")
@@ -38,7 +38,7 @@ Just invoke `agy` directly — assume it's installed. Don't gate the session beh
 
 Diagnose only on an actual failure: if a call comes back "command not found" / not on PATH, stop and tell the user "`agy` not on PATH — install Antigravity from https://antigravity.google, then re-run" (don't fall back to anything else). Auth is a free **Google account** (agy opens a browser, or prints an authorization URL over SSH, on first use) — never write or pass API keys.
 
-**Quota check (optional, fast).** `/usage` is a built-in query that does not run model inference or count against the model-call budget. JSON output showed `num_turns: 0` and zero tokens in every usage field. The permission flag is still required. `agy --dangerously-skip-permissions -p "/usage"` prints remaining quota and reset times (UTC when piped). Run it before a large job or after a quota error. It shows four rows with weekly and five-hour limits for `Gemini Models` and `Claude and GPT models`. The user confirmed on 2026-11-24 that Argon, Flash, Hydrogen and Carbon shared the `Gemini Models` pool. Neon’s pool remains unconfirmed.
+**Quota check (optional, fast).** `/usage` is a built-in query that does not run model inference or count against the model-call budget. JSON output showed `num_turns: 0` and zero tokens in every usage field. The permission flag is still required. `agy --dangerously-skip-permissions -p "/usage"` prints remaining quota and reset times (UTC when piped). Run it before a large job or after a quota error. It shows weekly and five-hour limits for `Gemini Models` and `Claude and GPT models`. A historical Carbon (High) smoke test drew from the `Gemini Models` pool.
 
 ## Safety — agy acts by default (read this)
 
@@ -60,19 +60,19 @@ Pick a model, state it in one line, and run. **An unknown `--model` fails hard**
 
 | Model string (pass verbatim) | Use |
 |---|---|
-| `Gemini 4 Neon (High)` | exploration fallback, analysis, second opinions, reviews, technical-doc fallback, prose writing (first choice) and images |
+| `Gemini 4 Carbon (High)` | exploration fallback, analysis, second opinions, reviews, technical-doc fallback, prose writing (first choice) and images |
 
-**Use only `Gemini 4 Neon (High)`** (ID `gemini-4-neon-high`). The user described it as “between Carbon and Hydrogen” (2026-11-25). Argon (High) and Flash (High) were retired in favor of Neon by user decision on 2026-11-25. Hydrogen, Carbon and the three Orchestrators stay outside routing, defaults and fallbacks. See [Models](references/flags.md#models) for their historical tests and the full exclusion list.
+**Use only `Gemini 4 Carbon (High)`** (ID `gemini-4-carbon-high`). See [Models](references/flags.md#models) for the account's model list and Carbon's historical smoke test.
 The Claude/GPT pool’s quota is too small to use. Don’t step down to another agy model on quota errors. Before an authorized model switch, run one low-cost smoke test within the call budget and report the result. Changes to this table, global CLAUDE.md or any other persistent config require explicit user authorization.
 
-Always pass the display name explicitly with `--model`. The `(Low/Medium/High)` suffix is the reasoning tier — **don't pass `--effort`**: `--help` lists `low|medium|high|xhigh|max`, but Neon (High) rejects `--effort high`. The historical Argon (High) test returned `invalid model selection (--model "Gemini 4 Argon (High)" --effort "high"): --effort is not supported for model "Gemini 4 Argon (High)"` and `"finished_reason":"error"` (exit 1). State it in one line: *"Asking agy — Gemini 4 Neon (High)."* Then run.
+Always pass the display name explicitly with `--model`. The suffix sets the reasoning tier. **Omit `--effort`.** State the model before running: *"Asking agy with Gemini 4 Carbon (High)."*
 
 ## Invocation
 
 Always use JSON output, an explicit timeout, and separate stdout/stderr files in the scratchpad:
 
 ```bash
-agy --dangerously-skip-permissions --model "Gemini 4 Neon (High)" --output-format json --print-timeout 20m -p "$(cat <scratchpad>/agy/prompt.txt)" > <scratchpad>/agy/out.json 2> <scratchpad>/agy/err.txt
+agy --dangerously-skip-permissions --model "Gemini 4 Carbon (High)" --output-format json --print-timeout 20m -p "$(cat <scratchpad>/agy/prompt.txt)" > <scratchpad>/agy/out.json 2> <scratchpad>/agy/err.txt
 ```
 
 - **Prompt in a file.** Write the prompt with the Write tool to `<scratchpad>/agy/prompt.txt` (absolute path; reuse or number the files per call) and pass `-p "$(cat …)"` — inside double quotes the substituted text goes through literally, so quotes, backticks and newlines need no escaping.
@@ -127,16 +127,16 @@ agy persists every conversation, so don't treat each call as a blank slate. With
 ### Resuming a conversation — by id, with a bridge
 
 ```bash
-agy --dangerously-skip-permissions --conversation <stored-uuid> --model "Gemini 4 Neon (High)" --output-format json --print-timeout 20m -p "$(cat <scratchpad>/agy/prompt2.txt)" > <scratchpad>/agy/out2.json 2> <scratchpad>/agy/err2.txt
+agy --dangerously-skip-permissions --conversation <stored-uuid> --model "Gemini 4 Carbon (High)" --output-format json --print-timeout 20m -p "$(cat <scratchpad>/agy/prompt2.txt)" > <scratchpad>/agy/out2.json 2> <scratchpad>/agy/err2.txt
 ```
 
-Resume Neon conversations by the **stored id**. For a conversation on a retired model, start a new Neon session with a bridge. Neon (High) recovered context in a same-directory test. In historical tests, Flash (High) and Argon (High) both recalled the previous turn from the original directory and from a different directory. Each kept the same `conversation_id` and advanced `num_turns` from 1 to 2. Verify the resumed result against the task. Don't route by `-c` / `--continue`: it resumes the *latest* conversation, and from a different directory it agentically greps transcripts to find one — slow and side-effecty. If you have no id for the topic, start fresh rather than guess.
+Resume Carbon conversations by the **stored id** and verify the resumed result against the task. For a conversation on a different model, start a new Carbon session with a bridge. Don't route by `-c` / `--continue`: it resumes the *latest* conversation, and from a different directory it agentically greps transcripts to find one. If you have no id for the topic, start fresh.
 
 Use a **delta bridge**. Prepend a short summary of what changed about *this topic* since agy last saw it, include the key facts and a few raw excerpts where wording matters, and **explicitly flag anything that invalidates agy's earlier take**.
 
 ## Writing work
 
-Prose writing (articles, reports, Obsidian notes — Router role "文字工作") goes first to agy on `Gemini 4 Neon (High)`. Neon’s prose quality is unevaluated. Technical docs (skills, runbooks, config docs, README and project-doc fact/parameter/rule updates — Router role "技术文档") default to Codex `gpt-6.2-sol` and use Neon only as the Router fallback. Claude plans the piece and checks it; agy writes it.
+Prose writing (articles, reports, Obsidian notes — Router role "文字工作") goes first to agy on `Gemini 4 Carbon (High)`. Carbon’s prose quality is unevaluated. Technical docs (skills, runbooks, config docs, README and project-doc fact/parameter/rule updates — Router role "技术文档") default to Codex `gpt-6.2-sol` and use Carbon only as the Router fallback. Claude plans and checks the piece, and agy writes it.
 
 - **Self-contained brief:** audience and purpose, the sources of truth (absolute paths to code, existing notes, the vault's documentation standard), the target location, and what must not be written. Require: "不得使用 run_workflow、swarm 或任何子 agent 并行。" For an Obsidian note, tell agy to use its own `obsidian-markdown` skill and read the target vault's standard and neighbouring notes first.
 - **Shape the output:** ask for a length that fits the reader, links to code by path and `file:line` instead of pasting it, and a "待确认" mark for anything it could not verify. Before it concludes that something does not exist or is never used, it should search for every way that thing can be written.
@@ -146,7 +146,7 @@ Prose writing (articles, reports, Obsidian notes — Router role "文字工作")
 
 ## Images
 
-agy produces images on the user's Google subscription, with **no API key or extension**. Use Neon (High) for images; its image-generation capability is unevaluated. In a historical test, Flash (High) used the built-in `image-generator` subagent to save an illustration to the requested absolute path. For very simple shapes it may draw the image with code instead of the image model — if you need an illustration, say so in the prompt.
+agy produces images on the user's Google subscription, with **no API key or extension**. Use Carbon (High) for images. Its image-generation capability is unevaluated. Ask for the built-in `image-generator` subagent when the task calls for an illustration.
 
 **Only on an explicit agy/gemini request** — *"use agy to illustrate this"*, *"have gemini make an image of …"*. A bare *"create an image"* (no tool named) doesn't trigger this skill.
 
@@ -154,7 +154,7 @@ agy produces images on the user's Google subscription, with **no API key or exte
 - **Give an absolute output path** and ask it to reply with the saved path. Don't add the read-only preamble here — it needs to write the image.
 
 ```bash
-agy --dangerously-skip-permissions --model "Gemini 4 Neon (High)" --output-format json --print-timeout 20m -p "$(cat <scratchpad>/agy/image_prompt.txt)" > <scratchpad>/agy/image.json 2> <scratchpad>/agy/image_err.txt
+agy --dangerously-skip-permissions --model "Gemini 4 Carbon (High)" --output-format json --print-timeout 20m -p "$(cat <scratchpad>/agy/image_prompt.txt)" > <scratchpad>/agy/image.json 2> <scratchpad>/agy/image_err.txt
 ```
 
 **Verify the saved image.** Confirm that the target file exists, check its format, and open it to check the content before showing it and reporting the path. JSON `response` may contain only progress text, so verify the file even when the response omits its path. **Iterating** ("make it warmer", "add a caption") is an edit of the same image — resume that conversation by its stored id and describe the change.
@@ -180,7 +180,7 @@ agy's Gemini models have their own cutoff and limits. Treat its output as a **pe
 
 - **`command not found`** → agy isn't installed; install Antigravity from https://antigravity.google.
 - **Auth / "sign in" error** → agy uses a Google account; have the user run `agy` once interactively to complete sign-in, then retry. Never use API keys. Claude Code's `! agy` prefix has no TTY (`bubbletea: could not open TTY`) and cannot sign in: ask the user to run `agy` in a regular terminal (Terminal/iTerm), finish the browser authorization, then confirm with `agy models` in the session. A non-interactive `-p` call while signed out prints an authorization URL and times out after ~60 s; don't trigger it repeatedly.
-- **Quota** (exit 3 with `"finished_reason":"error"`, `credits balance is too low`, `429` / `RESOURCE_EXHAUSTED` — exit 3 is also returned on `--print-timeout`, so check `finished_reason`, `error`, and `AGY_ERROR.status` to distinguish) → don't retry in a loop. Run `agy --dangerously-skip-permissions -p "/usage"` to see reported pool balances and reset times. When Neon is unavailable, follow the Router fallback for the role. Fall back **by role per global CLAUDE.md「外部 Worker Router」** (路由表, Writer / Reviewer, 额度回落与暂停原则) — that file is the only authority for which worker and model come next; don't use a fallback model listed anywhere else. Under that routing table, read-only work and technical docs return to Codex, and prose writing waits for quota to reset without switching to Codex or Grok. See `~/.claude/runbooks/agent-orchestration-patterns.md` 第 10.3 节 for fallback and recovery procedures.
+- **Quota** (exit 3 with `"finished_reason":"error"`, `credits balance is too low`, `429` / `RESOURCE_EXHAUSTED` — exit 3 is also returned on `--print-timeout`, so check `finished_reason`, `error`, and `AGY_ERROR.status` to distinguish) → don't retry in a loop. Run `agy --dangerously-skip-permissions -p "/usage"` to see reported pool balances and reset times. When Carbon is unavailable, follow the role-based fallback in global CLAUDE.md「外部 Worker Router」 (路由表, Writer / Reviewer, 额度回落与暂停原则). Read-only work and technical docs return to Codex, and prose writing waits for quota to reset. See `~/.claude/runbooks/agent-orchestration-patterns.md` 第 10.3 节 for fallback and recovery procedures.
 - **Denied tool** (`denied_actions`, empty `response`) → the command omitted `--dangerously-skip-permissions` or is running in non-Auto mode. Add the flag and retry once within the parent task's call budget.
 - **Other non-zero exit** → surface `err.txt`; ask before retrying. Never silently escalate flags to "make it work."
 - **Timeout** → `--print-timeout` hit: exit 3, `"status":"ERROR"`, `"finished_reason":"print_timeout"`, `"error":"print timeout after … with the turn still in progress; the response is partial"`, empty `response`, and `AGY_ERROR` with `"status":"DEADLINE_EXCEEDED"` / `"reason":"print_timeout"` / `"retryable":false`. Never use a timed-out run as a result. For broad work, re-run once with `90m` in the background if the call budget allows; if it times out again, narrow the task instead of raising the limit further.

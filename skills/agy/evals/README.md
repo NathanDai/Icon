@@ -1,6 +1,6 @@
 # Evals for the `agy` skill
 
-Verified against agy 1.5.16 (2026-11-24).
+Command lint checked against agy 1.5.21 (2026-12-02).
 
 Developer tooling — not loaded into Claude's context at runtime. Run it after
 editing `SKILL.md` / `references/flags.md` or upgrading agy.
@@ -35,10 +35,10 @@ If agy adds a value-taking flag or subcommand, add it to
 
 ## Smoke tests (manual)
 
-Use Gemini 4 Neon (High) for all tests. Each warm call takes seconds; cold start 2–3 min.
+Use Gemini 4 Carbon (High) for model tests. Each warm call takes seconds; cold start 2–3 min.
 
 ```bash
-M="Gemini 4 Neon (High)"
+M="Gemini 4 Carbon (High)"
 # 1. JSON shape + success
 agy --dangerously-skip-permissions --model "$M" --output-format json --print-timeout 5m -p "只回复两个字：正常" > out.json 2> err.txt; echo "exit=$?"; cat out.json
 # 2. resume by id: same conversation_id back, num_turns incremented, recalls "正常"
