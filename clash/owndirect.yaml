@@ -3,10 +3,12 @@
 # 在线直链: https://raw.githubusercontent.com/NathanDai/Icon/main/clash/rules.yaml
 
 payload:
+  - DOMAIN-SUFFIX,usemagpie.ai
   - DOMAIN-SUFFIX,opencode.ai
   - DOMAIN,persistent.oaistatic.com
   - DOMAIN,registry.npmjs.org
   - DOMAIN,downloads.cursor.com
+
   - IP-CIDR,69.63.215.59/32,no-resolve
   - IP-CIDR,198.181.36.55/32,no-resolve
   - IP-CIDR,45.62.113.25/32,no-resolve
