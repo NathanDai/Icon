@@ -3,7 +3,7 @@ name: agy
 description: "Delegate work to Google Antigravity's `agy` CLI (successor to gemini-cli) and bring the result back. Use when the user explicitly asks agy, antigravity or gemini (by name or slash command, in any language) for a second opinion, review, research or analysis of code or non-code material, for prose (docs, Obsidian notes, articles, reports), or for an image, and to continue an agy thread or image from this conversation. Also use when Claude as Commander, not as a delegated subagent, dispatches exploration, writing work or a review to AGY under the global CLAUDE.md Worker Router, even if the user named no tool. Not for a mere mention of agy or Gemini (e.g. the Gemini API in a codebase), for requests that name no tool unless the Router sends them to AGY, or for implementation, bug fixes and rescue work routed to Codex (`codex:rescue`)."
 ---
 
-Model list checked with agy 1.5.21 (2026-12-02). See the CLI reference for historical test results.
+Environment baseline is `agy` 1.5.27 with `Gemini 4 Carbon (High)` as the default model. CLI behavior described below has not been rechecked on the current version.
 
 # agy — delegate to Google Antigravity
 
@@ -38,7 +38,7 @@ Just invoke `agy` directly — assume it's installed. Don't gate the session beh
 
 Diagnose only on an actual failure: if a call comes back "command not found" / not on PATH, stop and tell the user "`agy` not on PATH — install Antigravity from https://antigravity.google, then re-run" (don't fall back to anything else). Auth is a free **Google account** (agy opens a browser, or prints an authorization URL over SSH, on first use) — never write or pass API keys.
 
-**Quota check (optional, fast).** `/usage` is a built-in query that does not run model inference or count against the model-call budget. JSON output showed `num_turns: 0` and zero tokens in every usage field. The permission flag is still required. `agy --dangerously-skip-permissions -p "/usage"` prints remaining quota and reset times (UTC when piped). Run it before a large job or after a quota error. It shows weekly and five-hour limits for `Gemini Models` and `Claude and GPT models`. A historical Carbon (High) smoke test drew from the `Gemini Models` pool.
+**Quota check (optional, fast).** `/usage` is a built-in query that does not run model inference or count against the model-call budget. JSON output showed `num_turns: 0` and zero tokens in every usage field. The permission flag is still required. `agy --dangerously-skip-permissions -p "/usage"` prints remaining quota and reset times (UTC when piped). Run it before a large job or after a quota error. It shows weekly and five-hour limits for `Gemini Models` and `Claude and GPT models`. Carbon (High) draws from the `Gemini Models` pool.
 
 ## Safety — agy acts by default (read this)
 
@@ -62,7 +62,7 @@ Pick a model, state it in one line, and run. **An unknown `--model` fails hard**
 |---|---|
 | `Gemini 4 Carbon (High)` | exploration fallback, analysis, second opinions, reviews, technical-doc fallback, prose writing (first choice) and images |
 
-**Use only `Gemini 4 Carbon (High)`** (ID `gemini-4-carbon-high`). See [Models](references/flags.md#models) for the account's model list and Carbon's historical smoke test.
+**Use only `Gemini 4 Carbon (High)`** (ID `gemini-4-carbon-high`). See [Models](references/flags.md#models) for how to read the account's model list.
 The Claude/GPT pool’s quota is too small to use. Don’t step down to another agy model on quota errors. Before an authorized model switch, run one low-cost smoke test within the call budget and report the result. Changes to this table, global CLAUDE.md or any other persistent config require explicit user authorization.
 
 Always pass the display name explicitly with `--model`. The suffix sets the reasoning tier. **Omit `--effort`.** State the model before running: *"Asking agy with Gemini 4 Carbon (High)."*

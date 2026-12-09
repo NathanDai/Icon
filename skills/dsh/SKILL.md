@@ -9,7 +9,7 @@ description: "通过本机 DeepSeek Harness（dsh）CLI 委派一次性任务并
 
 ## 默认参数与范围
 
-- 本机入口为 `/usr/local/bin/dsh headless`。默认模型为 `deepseek-official/deepseek-flash`。用户指定 Pro 时选 `deepseek-v4-pro`。模型与推理强度通过一次性 patch 选择，具体取值见 [flags.md](references/flags.md)。
+- 环境基线为 dsh 0.2.2-rc.5，本机入口为 `/usr/local/bin/dsh headless`，默认模型为 `deepseek-official/deepseek-flash`。用户指定 Pro 时选 `deepseek-v4-pro`。模型与推理强度通过一次性 patch 选择，具体取值见 [flags.md](references/flags.md)。
 - 新会话的工作区取启动时的物理 cwd。只把获准交给 DeepSeek API 的材料放入专用工作目录。输出记录放在同级私有目录。脚本将会话保存在该记录目录下的专用 `dsh-state`，和日常使用的 profile 分开。
 - 原生 headless 默认为 `workspace-write + ask`。本技能的脚本为审查固定使用 `read-only + never`。调用 patch 禁用 shell、子代理及其派生和控制、Agent Team、工作流、后台作业、Skill 工具和发现、自动加载 Agent 指令，以及文件写入、编辑和补丁应用。
 - 默认禁用 Web 搜索和抓取。获准联网时在该次 `bash` 前加 `DSH_ALLOW_WEB=1`。在 prompt 中写明可读范围。不要提供密钥文件、环境转储、生产凭据或含此类数据的日志。
