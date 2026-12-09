@@ -36,6 +36,38 @@ cat > "$patch" <<EOF
     model: $model
 EOF
 if [[ -n "$effort" ]]; then printf '    reasoningEffort: "%s"\n' "$effort" >> "$patch"; fi
+if [[ ${DSH_ALLOW_WEB:-} != 1 ]]; then
+  printf '%s\n' '- id: tool-web' '  disabled: true' >> "$patch"
+fi
+cat >> "$patch" <<'EOF'
+- id: tool-bash
+  disabled: true
+- id: tool-subagent
+  disabled: true
+- id: tool-subagent-fork
+  disabled: true
+- id: tool-subagent-control
+  disabled: true
+- id: tool-agent-team
+  disabled: true
+- id: tool-workflow
+  disabled: true
+- id: tool-jobs
+  disabled: true
+- id: tool-skill
+  disabled: true
+- id: skill-filesystem
+  disabled: true
+- id: agent-instructions
+  disabled: true
+- id: tool-fs
+  config:
+    read: true
+    readImage: true
+    write: false
+    edit: false
+    applyPatch: false
+EOF
 args=(/usr/local/bin/dsh headless --patch "$patch" --permission-mode read-only --approval-policy never --json)
 if [[ $# == 4 ]]; then
   [[ -n "$4" ]] || die "session ID 为空"

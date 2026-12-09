@@ -11,8 +11,9 @@ description: "通过本机 DeepSeek Harness（dsh）CLI 委派一次性任务并
 
 - 本机入口为 `/usr/local/bin/dsh headless`。默认模型为 `deepseek-official/deepseek-flash`。用户指定 Pro 时选 `deepseek-v4-pro`。模型与推理强度通过一次性 patch 选择，具体取值见 [flags.md](references/flags.md)。
 - 新会话的工作区取启动时的物理 cwd。只把获准交给 DeepSeek API 的材料放入专用工作目录。输出记录放在同级私有目录。脚本将会话保存在该记录目录下的专用 `dsh-state`，和日常使用的 profile 分开。
-- 原生 headless 默认为 `workspace-write + ask`。本技能的脚本为审查固定使用 `read-only + never`。prompt 也要写明可读文件、禁止改动、禁止 shell 和转派，按授权决定能否使用网络工具。只读模式仍需限制可读范围。不要提供密钥文件、环境转储、生产凭据或含此类数据的日志。
-- 修改代码、安装插件、启用 MCP 或扩大目录权限均不属于本模板。看图可用 `read_image`，读文件用 `read`。不要用模型自述代替工具执行证据。
+- 原生 headless 默认为 `workspace-write + ask`。本技能的脚本为审查固定使用 `read-only + never`。调用 patch 禁用 shell、子代理及其派生和控制、Agent Team、工作流、后台作业、Skill 工具和发现、自动加载 Agent 指令，以及文件写入、编辑和补丁应用。
+- 默认禁用 Web 搜索和抓取。获准联网时在该次 `bash` 前加 `DSH_ALLOW_WEB=1`。在 prompt 中写明可读范围。不要提供密钥文件、环境转储、生产凭据或含此类数据的日志。
+- 修改代码、安装插件、启用 MCP 或扩大目录权限均不属于本模板。patch 保留 `read` 和 `read_image`，看图用默认的 Flash。不要用模型自述代替工具执行证据。
 
 ## 一次性调用
 
@@ -23,7 +24,7 @@ base=$(mktemp -d "${TMPDIR:-/tmp}/dsh-review.XXXXXXXX")
 mkdir "$base/work" "$base/runs"
 cat > "$base/prompt.txt" <<'PROMPT'
 请给这条发布计划一个第二意见：“先发布，再核对测试结果”。只给出主要风险和一项改进。
-仅依据本段文字。禁止读取其他文件、修改文件、运行 shell、联网检索、调用 MCP 或子代理。
+仅依据本段文字。不要读取其他文件或调用 MCP。
 PROMPT
 runner="$HOME/.claude/skills/dsh/scripts/dsh_run.sh"
 printf '本次目录 %s\n' "$base"
@@ -56,3 +57,4 @@ bash "$HOME/.claude/skills/dsh/scripts/dsh_run.sh" \
 - `MISSING_CREDENTIAL` 表示该 provider 在启动环境中没有取得密钥。常见原因是变量没有 export、非交互 shell 没有加载配置。确认已获授权的交互环境能把非空变量传给子进程。脚本启动预检缺失返回 78，dsh 自身遇到缺凭据实测返回 1。诊断只报告有无，不打印值、不读取凭据库。
 - 退出 124 表示脚本达到时限。未知 ID、cwd 不匹配、审批不可用或输出不完整时保留记录、报告阻断。不要自行扩大权限、换模型或补跑。
 - 按任务预算记录新任务、续聊、重试和冒烟。每启动一次都登记；底层一次任务可有多个模型步骤，读文件后作答实测用了两步。脚本关闭自动 LLM 重试和标题生成。若预算按模型请求计，需给工具后续步骤留额；脚本没有请求次数硬上限。
+- 本次话题结束并确认不再续聊后，删除本次记录过绝对路径的 `base` 目录（含 `work`、`runs`、`dsh-state`，其中有输入材料、事件流和会话状态）。需要续聊时，等续聊结束再删。不要按通配符或时间批量删除其他 `dsh-review` 目录。删除后在回复中说明已清理。

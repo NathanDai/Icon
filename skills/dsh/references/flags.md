@@ -25,6 +25,10 @@
     reasoningEffort: "off"
 ```
 
+本技能的一次性调用 patch 禁用 `tool-bash`、`tool-subagent`、`tool-subagent-fork`、`tool-subagent-control`、`tool-agent-team`、`tool-workflow`、`tool-jobs`、`tool-skill`、`skill-filesystem` 和 `agent-instructions`。`tool-fs` 保留 `read` 和 `read_image`，关闭 `write`、`edit`、`apply_patch`。CLI 固定使用 `read-only + never`。
+
+默认禁用 `tool-web` 的搜索和抓取。获准联网时，用 `DSH_ALLOW_WEB=1 bash "$runner" …` 让该次调用保留 profile 的 Web 工具设置。未设置或其他值均禁用。
+
 ## 探针记录
 
 所有进程从指定 scratchpad 实验树启动，模型任务 cwd 为其 `ws/`。用外层系统写入限制保护实验树以外的位置，使用私有状态目录。表中 `H` 表示 `dsh headless --patch "$budget"`。该测试 patch 关闭 LLM 标题、LLM 重试和 OTel。P 为上面的 Pro/off 覆盖，F 为 Flash/high 同格式覆盖。提示词以短标签归纳；时间为墙钟秒，含启动。默认启动日志显示官方模型列表已加载。
