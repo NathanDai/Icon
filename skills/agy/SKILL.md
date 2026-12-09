@@ -76,7 +76,7 @@ agy --dangerously-skip-permissions --model "Gemini 4 Carbon (High)" --output-for
 ```
 
 - **Prompt in a file.** Write the prompt with the Write tool to `<scratchpad>/agy/prompt.txt` (absolute path; reuse or number the files per call) and pass `-p "$(cat …)"` — inside double quotes the substituted text goes through literally, so quotes, backticks and newlines need no escaping.
-- **Self-contained prompt.** agy can't see this conversation. Include goal, absolute paths, known facts, constraints (the read-only preamble above, or the files it may change), acceptance criteria, and ask it to answer as `STATUS / FINDINGS / RELEVANT_FILES (FILES_CHANGED for edits) / TESTS / RISKS / NEXT_ACTION` with `file:line` evidence, without pasting whole files or logs back.
+- **Self-contained prompt.** agy can't see this conversation. Include goal, absolute paths, known facts, constraints (the read-only preamble above, or the files it may change), acceptance criteria, and ask it to return `STATUS / SUMMARY / FINDINGS / FILES_CHANGED (or RELEVANT_FILES for read-only tasks) / TESTS / RISKS / NEXT_ACTION`. Include `TASK_ID`, `ATTEMPT`, the actual `MODEL`, and `CONVERSATION_ID`. Cite `file:line` evidence and omit full files and logs.
 - **cwd is agy's workspace.** Run from the project root when agy should read the repo; from an empty scratch dir for consults that need no files. `--add-dir <dir>` (repeatable) adds context; it does **not** restrict writes.
 - **Always pass `--print-timeout`.** The default `0s` waits indefinitely for background tasks to finish. Err long, not short: `20m` for normal consults and images, `60m` for broad exploration, reviews and writing work. Always run with `run_in_background` and keep working — you're re-invoked when it exits. A big task may spend its first 10–20 minutes just reading code; long runtime alone is not a reason to call it slow.
 - **Cold start:** the first call in a while may be slower (observed cold call ~12 s, warm calls 3–50 s). Headless `-p` shutdown after printing a result completes within 30 s. Stale network connections retry on a fresh connection. When admin settings configure a proxy or custom CA, slow responses no longer time out at 60 s. Keep an explicit `--print-timeout`.
@@ -152,6 +152,14 @@ agy produces images on the user's Google subscription, with **no API key or exte
 
 - **Build the prompt from the discussion** — agy can't see your conversation, so fold in style/medium, orientation, palette, any verbatim text, and a short avoid list.
 - **Give an absolute output path** and ask it to reply with the saved path. Don't add the read-only preamble here — it needs to write the image.
+
+Include the user’s precise authorization in the prompt’s authorization section. If it omits the function, destination, or budget, AGY must return `BLOCKED` under the default internal-call restriction.
+
+```text
+Internal call authorized by the user: AGY → built-in image-generator for <specific image task and authorization source>.
+Data destination and permitted write: <absolute output file path>.
+Internal call budget: <authorized maxima and remaining counts for subagent invocations and actual model requests>. Charge calls before they run, including failures and retries.
+```
 
 ```bash
 agy --dangerously-skip-permissions --model "Gemini 4 Carbon (High)" --output-format json --print-timeout 20m -p "$(cat <scratchpad>/agy/image_prompt.txt)" > <scratchpad>/agy/image.json 2> <scratchpad>/agy/image_err.txt
