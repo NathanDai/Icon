@@ -8,6 +8,7 @@ payload:
   - DOMAIN,persistent.oaistatic.com
   - DOMAIN,registry.npmjs.org
   - DOMAIN,downloads.cursor.com
+  - DOMAIN-SUFFIX,day.app
 
   - IP-CIDR,69.63.215.59/32,no-resolve
   - IP-CIDR,198.181.36.55/32,no-resolve
