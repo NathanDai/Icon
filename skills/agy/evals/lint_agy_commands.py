@@ -6,13 +6,10 @@ Sibling of the codex/gemini lints, adapted for `agy`, whose `--help` is
 **Go-flag** formatted ("Usage of agy:" + one `--flag   description` per line +
 an "Available subcommands:" section) — a third layout after codex's clap and
 gemini's yargs. Extracts every `agy …` command from the skill's markdown
-(SKILL.md + references/flags.md) and validates each command's subcommand path
+(SKILL.md and the matching reference) and validates each command's subcommand path
 and flags against the *installed* agy CLI's own `--help`.
 
-Guards the skill's #1 failure mode: CLI drift. agy is brand-new (v1.0.x) and
-moves fast — when it renames/moves/removes a flag, a documented command
-silently breaks. This fails loudly instead — deterministically, offline (help
-is local; no auth/network), no LLM.
+Checks CLI flag drift using local help, without invoking a model.
 
 Usage:
     conda run -n py312 python evals/lint_agy_commands.py              # lint the sibling skill
@@ -212,6 +209,7 @@ def main() -> int:
     ap.add_argument("--verbose", action="store_true",
                     help="print every command checked, not just failures")
     args = ap.parse_args()
+    args.skill = args.skill.resolve()
 
     if shutil.which(CLI) is None:
         print(f"{CLI} not on PATH — cannot validate. Install {CLI} (or run this "
@@ -222,7 +220,8 @@ def main() -> int:
                              text=True).stdout.strip() or "?"
     print(f"Linting `{args.skill.name}` skill commands against {CLI} {version}\n")
 
-    targets = [args.skill / "SKILL.md", args.skill / "references" / "flags.md"]
+    reference = "validation.md" if args.skill.name == "agy-codex" else "flags.md"
+    targets = [args.skill / "SKILL.md", args.skill / "references" / reference]
     missing = [p for p in targets if not p.exists()]
     if missing:
         for p in missing:
@@ -245,7 +244,7 @@ def main() -> int:
         print(f"✗ {len(all_problems)} issue(s) across {checked} command(s):\n")
         for p in all_problems:
             print(f"  ✗ {p}")
-        print("\nRefresh `references/flags.md` against the new CLI, fix the "
+        print("\nRefresh the CLI reference, fix the "
               "commands above, and re-run.")
         return 1
 

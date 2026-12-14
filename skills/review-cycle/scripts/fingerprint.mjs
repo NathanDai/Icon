@@ -76,8 +76,22 @@ export function preflightWorkingTree(workspace) {
   return others;
 }
 
+// Both plugins use trim() for auto detection. A path containing only spaces survives -z.
+export function hasTrackedChanges(workspace) {
+  const {git} = gitAt(workspace);
+  return [[], ['--cached']].some(args =>
+    git('diff', '--no-ext-diff', '--no-textconv', '--name-only', '-z', ...args, '--').length > 0);
+}
+
+export function checkNativeUntrackedNames(workspace, untracked) {
+  const {git} = gitAt(workspace);
+  const names = git('ls-files', '--others', '--exclude-standard').toString().trim().split('\n').filter(Boolean);
+  requireThat(names.length === untracked.length && names.every((name, i) => name === untracked[i]),
+    'untracked-name-mismatch');
+}
+
 // 插件实际审整个 target。先只枚举名称拒绝越界 diff，再读取授权字节。
-export async function fingerprint(workspace, target, paths) {
+export async function fingerprint(workspace, target, paths, inline) {
   const hash = createHash('sha256');
   function add(value) {
     const bytes = Buffer.from(value);
@@ -111,6 +125,8 @@ export async function fingerprint(workspace, target, paths) {
     '--ignore-submodules=none', ...args);
   const untracked = branch ? [] : preflightWorkingTree(workspace);
   authorize(untracked);
+  // Keep at most the two small files the managed collector can inline. Never put bodies in receipts.
+  if (inline && untracked.length <= 2) inline.untracked = new Map(untracked.map(file => [file, null]));
   const changed = new Set();
   for (const args of comparisons) {
     const raw = list(diff('--raw', '-z', ...args, '--'));
@@ -154,11 +170,25 @@ export async function fingerprint(workspace, target, paths) {
         requireThat(stat.isFile(), 'tracked-nonregular-file');
         const content = createHash('sha256');
         const flags = fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
-        for await (const chunk of fs.createReadStream(name, {flags})) content.update(chunk);
+        const capture = inline?.untracked?.has(file);
+        let body = capture ? Buffer.alloc(0) : null;
+        for await (const chunk of fs.createReadStream(name, {flags})) {
+          content.update(chunk);
+          if (body) body = body.length + chunk.length <= 24 * 1024 ? Buffer.concat([body, chunk]) : null;
+        }
+        if (body) inline.untracked.set(file, body);
         add(content.digest());
       }
     }
   }
   for (const args of comparisons) add(diff('--binary', '--full-index', ...args, '--', ...paths));
+  if (inline?.untracked && changed.size <= 2) {
+    // Match the collector's patch format independently, with textconv disabled.
+    const patches = comparisons.map(args => git('diff', '--no-textconv', '--binary', '--no-ext-diff',
+      '--submodule=diff', ...args, '--', ...paths));
+    if (patches.every(patch => patch.length <= 256 * 1024 && Buffer.from(patch.toString()).equals(patch))) {
+      inline.patches = patches.map(patch => patch.toString().trim());
+    }
+  }
   return {...baseline, sha256: hash.digest('hex')};
 }

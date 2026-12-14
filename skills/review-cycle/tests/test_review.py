@@ -557,6 +557,17 @@ def test_worker_rejects_outside_chinese_before_cli(worker, setup, quote_path):
     assert query('runs')[1]['status'] == 'failed'
 
 
+def fixture_head(git, repo):
+    """Advance only the disposable fixture ref, without commit hooks or user identity."""
+    tree = git('write-tree').decode().strip()
+    parent = git('rev-parse', 'HEAD').decode().strip()
+    identity = 'Fixture <nobody@invalid> 0 +0000'
+    data = repo / '.git/fixture'
+    data.write_text(f'tree {tree}\nparent {parent}\nauthor {identity}\ncommitter {identity}\n\nfixture\n')
+    head = git('hash-object', '-w', '-t', 'commit', str(data))
+    (repo / '.git/refs/heads/main').write_bytes(head)
+
+
 @pytest.mark.parametrize('scope', ['staged', 'unstaged', 'branch'])
 def test_worker_reads_tracked_raw_path(worker, setup, scope):
     repo, launch, collect, query = worker
@@ -567,7 +578,7 @@ def test_worker_reads_tracked_raw_path(worker, setup, scope):
     file.write_text('original fixture\n' if scope == 'unstaged' else 'tracked fixture change\n')
     git('--literal-pathspecs', 'add', '--', name)
     if scope != 'staged':
-        git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@invalid', 'commit', '-qm', 'fixture')
+        fixture_head(git, repo)
     if scope == 'unstaged':
         file.write_text('tracked fixture change\n')
     target = ['--base', 'base'] if scope == 'branch' else ['--scope', 'working-tree']
@@ -575,3 +586,48 @@ def test_worker_reads_tracked_raw_path(worker, setup, scope):
     _, prompt = collect()
     assert '+tracked fixture change' in prompt
     assert query()[1]['status'] == 'completed'
+
+
+def test_whitespace_filename_selects_worktree(worker):
+    repo, launch, collect, query = worker
+    (repo / 'a.txt').write_text('base\n')
+    (repo / ' ').write_text('untracked text\n')
+    receipt = launch('review')
+    assert receipt['target']['mode'] == 'working-tree'
+    _, prompt = collect()
+    assert 'untracked text' in prompt
+    assert query()[1]['status'] == 'completed'
+
+
+def test_codex_adv_rejects_lossy_untracked_name(setup):
+    run, repo, _, _, _ = setup
+    (repo / ' leading').write_text('untracked text\n')
+    code, result = run('codex-adv', '--scope', 'working-tree', '--path', '.')
+    assert code and result['error'] == 'untracked-name-mismatch'
+    assert not (repo.parent / 'calls').exists()
+
+
+def test_whitespace_body_is_not_empty_file(worker):
+    repo, launch, collect, query = worker
+    (repo / 'blank.txt').write_text(' \t\n')
+    receipt = launch('review', '--scope', 'working-tree')
+    assert not receipt['completeInlineInput']
+    collect()
+    assert query()[1]['error'] == 'review-body-omitted'
+
+
+@pytest.mark.parametrize('branch', [False, True])
+def test_textconv_cannot_hide_a_patch(worker, setup, branch):
+    repo, launch, collect, query = worker
+    git = setup[3]
+    (repo / '.git/info/attributes').write_text('a.txt diff=fixture\n')
+    git('config', 'diff.fixture.textconv', 'echo constant #')
+    if branch:
+        git('add', '--', 'a.txt')
+        fixture_head(git, repo)
+    target = ['--base', 'base'] if branch else ['--scope', 'working-tree']
+    receipt = launch('review', *target)
+    assert not receipt['completeInlineInput']
+    _, prompt = collect()
+    assert '+changed once' not in prompt
+    assert query()[1]['error'] == 'review-body-omitted'

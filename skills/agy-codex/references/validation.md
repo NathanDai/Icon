@@ -1,41 +1,43 @@
-# AGY 本机实测
+# AGY 1.5.30 实测
 
-模型列表核对：agy 1.5.21（2026-12-02）。以下功能结果来自 1.5.16 及更早版本的历史测试。
+macOS，`agy models` 列出 `gemini-4-carbon-high`，调用传显示名 `Gemini 4 Carbon (High)`，省略 `--effort`。以下测试均从独立空目录发起，使用合成校验码。五轮模型输入均返回 `SUCCESS`，所有进程退出 0，无提前终止或工具拒绝。
 
-## 模型可用性
+## 已验证的调用
 
-- 当前只用 `Gemini 4 Carbon (High)`（ID `gemini-4-carbon-high`），向 `--model` 传显示名，省略 `--effort`。
-- 本账户当前的 `agy models` 列出 `Gemini 4 Carbon`（Low、Medium、High）、`Gemini 4 Neon` 与 `Gemini 4 Hydrogen`（Low、Medium、High、XHigh）、`Claude Opus 5.5` 与 `Claude Sonnet 5.5`（Low、Medium、High），以及 `Orchestrator (Neon)`、`Orchestrator (Carbon)` 和 `Orchestrator (Argon)`。
-- `Gemini 4 Carbon (High)` 的单独最小调用退出 0，`status: SUCCESS`，`response` 正常，无 `denied_actions` 或 `finished_reason`，耗时约 5.2 秒，`total_tokens: 13596`。调用前后 `Gemini Models` 周额度从 83% 降至 82%，5 小时额度从 30% 降至 29%，`Claude and GPT models` 池不变。
-- 本账户历史 `/usage` 返回 `Gemini Models` 和 `Claude and GPT models` 两池，均有周额度和 5 小时额度。
+| 场景 | 输入与验收 |
+| --- | --- |
+| 文本与跨进程续聊 | 首轮按入口示例传随机码并核对原样返回。另起进程加 `--conversation "$sid"`，不重复提供校验码。两次 `conversation_id` 一致，`num_turns` 从 1 增至 2，第二次准确回忆校验码。 |
+| 结构化输出 | 用 `--json-schema "$schema"` 传对象 schema。返回的 `structured_output` 是对象，字符串 `code` 与整数 `count` 均匹配原始输入。`response` 是可解析为同一对象的 JSON 字符串。 |
+| 同进程两轮 | 用下方命令启动，依次发送两个 user 事件。两次 `result` 的会话 ID 与 `init.conversation_id` 一致，轮次为 1、2。第二轮只问上轮校验码，回答正确。关闭 stdin 后进程正常退出。 |
 
-## 功能结果
+结构化测试使用下面的 schema。核对类型、必填字段和实际值，不以格式通过代替内容正确。
 
-下列 headless 实测均带 `--dangerously-skip-permissions`。
+```json
+{"type":"object","properties":{"code":{"type":"string"},"count":{"type":"integer"}},"required":["code","count"],"additionalProperties":false}
+```
 
-| 功能 | 方法与结果 | 验收限制 |
-| --- | --- | --- |
-| 跨进程精确 ID 续聊 | Neon (High) 历史实测同目录续聊成功。Carbon (High) 未测。 | 同主题可用精确 UUID 加增量 bridge。写明关键事实，并核对本轮业务结果。此处验证的是文本记忆。 |
-| 图片生成 | 另一模型的历史实测调用内置图片子代理，按绝对路径生成 1376×768 PNG；JSON `response` 只返回中间进度。Carbon (High) 未测。 | 验收以目标文件存在、格式正确及实际查看内容为准。`response` 可能只有进度文本。 |
-| `/usage` | `agy --dangerously-skip-permissions --output-format json -p "/usage"` 返回 `SUCCESS`、空 `conversation_id`、`num_turns: 0`、各项 token 为 0，`command.name` 为 `"usage"`，与 `/quota` 一致。 | 内建查询不触发模型推理，不计入模型调用预算。 |
+流式模式不传 `-p`。每轮输入前核对授权和余量，stdin 每行一个 JSON 对象，例如 `{"event":"user","message":{"content":"本轮问题"}}`。
 
-## 未重测项目
+```bash
+agy --dangerously-skip-permissions --disable-slash-commands --model "Gemini 4 Carbon (High)" --input-format stream-json --output-format stream-json --print-timeout 5m
+```
 
-1.5.21 未重跑模型冒烟。Carbon 的成文质量、精确 ID 续聊和出图能力未评估。`--json-schema`（含结构化续聊）、同进程 stream-json、`run_workflow`、ACP、`--settings` 和额度耗尽时的返回结构仍沿用既有实测记录。
+收到 `event == "result"` 后从 `.result` 读取 `status`、`response`、`conversation_id`、`num_turns` 和 `usage`，核对本轮再继续。普通 JSON 模式从顶层读取。不要将 `step_update` 当成答案。
 
-## 沿用的实测结论
+## 内建查询
 
-- `--json-schema` 要求根为 `"type":"object"`。`string` 和 `{"type":"string"}` 均在模型调用前退出 1，与实测时官方 headless 文档列出的 primitive 支持有差异。对象 schema 首轮通过。结构化续聊返回对象但业务值错误。
-- 同进程 stream-json 多轮用 `--input-format stream-json --output-format stream-json`，不传 `-p`。stdin 每行一个 `{"event":"user","message":{"content":"..."}}`，收到本轮 `result` 再发下一轮，结束时关闭 stdin 并等待退出。两轮记忆测试通过，同一会话的 `num_turns`、`usage` 和 `duration_seconds` 均累计。
-- `run_workflow` 的两个 `model="inherit"`、`workspace="inherit"` 子代理分别返回 7 和 11，父级汇总 18。验收核对实际 workflow 脚本、工具终态、日志、子会话 ID 及汇总值。
-- `agy acp` 的 JSON-RPC `initialize` 握手通过，返回协议 1，随后退出 0。未创建会话或调用模型。
-- 会话级 `--settings` 用 `permissions.allow` 限定 `write_file` 路径及 `command(printf)`，文件读写和命令执行通过。当前调用仍须带 `--dangerously-skip-permissions`，不得用 `--settings` 替代。自动批准下的文件 deny 用例只证明该次模型遵守限制，未观察到工具拒绝，底层隔离未获验证。
-- 网页读取仅经 shell `curl` 跑通，原生浏览器未跑通。
-- 历史测试中，多个完整模型名加 `--effort` 在推理前退出 1。调用统一通过完整模型名选择档位。
-- `/help`、`/quota`、`/credits`、`/model`、`/effort` 正常结构化返回，`num_turns: 0`。`--print-timeout 1ms` 退出 3，返回 `status: ERROR`、`finished_reason: print_timeout`，无有效回答。
-- 未测试付费远程资源、Remote Control 对外连接、账户／插件安装变更、生产 MCP、swarm／teamwork、多媒体输入和交互界面。
-- 这组实测的证据入口为本机目录 `/Users/nathan/.codex/tmp/agy-check-2026-11-15-h889fyfc/`，其中 `HANDOVER.md` 记录阶段状态。
+单独使用 `agy --dangerously-skip-permissions --print-timeout 1m --output-format json -p '/usage'`，按需替换最后一个参数。实测下列六项均退出 0，`status == "SUCCESS"`、`num_turns == 0`、各项 token 为零、会话 ID 为空。
 
-## 证据入口
+| 查询 | 读取位置 |
+| --- | --- |
+| `/usage`、`/quota` | 均为 `command.name == "usage"`。按 `command.data.groups[].buckets[]` 区分额度池和 `weekly`、`5h` 窗口。`remaining_fraction` 乘 100 得百分比，`reset_time` 可缺省。 |
+| `/credits` | `command.data.remaining_credits`，与订阅额度分别报告。 |
+| `/model` | `command.data` 中的 `id`、`label`、`effort`、`is_default`。 |
+| `/effort` | `command.data` 中的 `current`、`available`、`adjustable`。 |
+| `/help` | `command.data.commands`。 |
 
-Claude 会话临时目录（已不保留）。
+## 验证边界
+
+本次未调用出图、workflow、swarm、ACP 或远程环境，也未故意触发超时和额度耗尽。图像子调用须获准具体功能、服务、绝对输出路径和内部重试预算，按实际文件及内容验收。多代理及远程资源分别核对模型、数据、预算和启动授权，不能用作权限失败后的回退。
+
+维护时先跑当前版本的目标调用，核对退出码、返回字段和实际结果，再更新对应说明。帮助只能证明入口存在。未实测项单独标明，不保留其他版本的结果。

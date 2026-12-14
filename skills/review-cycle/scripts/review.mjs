@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { defaultNamespace, digest, pluginFor, providers, requireThat, workspaceFor } from './plugin.mjs';
-import { fingerprint, normalizePaths, preflightWorkingTree } from './fingerprint.mjs';
+import { checkNativeUntrackedNames, fingerprint, hasTrackedChanges, normalizePaths, preflightWorkingTree } from './fingerprint.mjs';
 import { validStructuredReport } from './report.mjs';
 
 const commands = new Map(Object.entries({
@@ -93,17 +93,25 @@ function readReceiptFile(directory, file) {
   } finally { fs.closeSync(fd); }
 }
 
-function hasCompleteInlineInput(context) {
-  if (context.inputMode !== 'inline-diff') return false;
-  if (context.target.mode === 'branch') return true;
-  const heading = '\n## Untracked Files\n\n';
-  const start = context.content.indexOf(heading);
-  if (start < 0) return false;
-  const files = context.content.slice(start + heading.length).trimEnd();
-  if (files === '(none)') return true;
-  // The Grok collector inlines at most two files. A skipped first entry has no opening
-  // fence and a skipped last entry has no closing fence. Body text is arbitrary.
-  return context.fileCount <= 2 && /^### [^\n]+\n```\n/.test(files) && files.endsWith('\n```');
+function hasCompleteInlineInput(context, inline) {
+  if (context.inputMode !== 'inline-diff' || !inline.patches) return false;
+  const section = (title, text) => '## ' + title + '\n\n' + (text || '(none)') + '\n';
+  if (context.target.mode === 'branch') {
+    return context.content.endsWith('\n' + section('Branch Diff', inline.patches[0]));
+  }
+  const files = [];
+  for (const [name, bytes] of inline.untracked) {
+    if (!bytes) return false;
+    const text = bytes.toString('utf8');
+    if (!Buffer.from(text).equals(bytes) || (text && !text.trimEnd())) return false;
+    files.push(['### ' + name, '```', text.trimEnd(), '```'].join('\n'));
+  }
+  // Compare the whole suffix. A heading or a fence inside a file is ordinary data.
+  return context.content.endsWith('\n' + [
+    section('Staged Diff', inline.patches[0]),
+    section('Unstaged Diff', inline.patches[1]),
+    section('Untracked Files', files.join('\n\n')),
+  ].join('\n'));
 }
 
 async function issue(ctx, sub, argv) {
@@ -114,11 +122,19 @@ async function issue(ctx, sub, argv) {
   const paths = normalizePaths(opts.paths);
   const directory = evidenceDirectory(ctx.workspace);
   fs.accessSync(directory, fs.constants.W_OK);
-  preflightWorkingTree(ctx.workspace);
+  const untracked = preflightWorkingTree(ctx.workspace);
   const {resolveReviewTarget, collectAuthorizedReviewContext} = await import(pathToFileURL(path.join(ctx.plugin.root, 'scripts/lib/git.mjs')));
-  const resolved = resolveReviewTarget(ctx.workspace, {base: opts['--base'], scope: opts['--scope']});
+  let scope = opts['--scope'];
+  if (!opts['--base'] && (!scope || scope === 'auto') && (untracked.length || hasTrackedChanges(ctx.workspace))) {
+    scope = 'working-tree';
+  }
+  const resolved = resolveReviewTarget(ctx.workspace, {base: opts['--base'], scope});
   const target = resolved.mode === 'branch' ? {mode: 'branch', baseRef: resolved.baseRef} : {mode: 'working-tree'};
-  const content = await fingerprint(ctx.workspace, target, paths);
+  if (sub === 'adversarial-review' && target.mode === 'working-tree') {
+    checkNativeUntrackedNames(ctx.workspace, untracked);
+  }
+  const inline = ctx.provider === 'grok' ? {} : undefined;
+  const content = await fingerprint(ctx.workspace, target, paths, inline);
   const model = opts['--model'] || (ctx.provider === 'codex'
     ? process.env.RC_CODEX_MODEL || 'gpt-6.2-sol' : process.env.RC_GROK_MODEL || 'grok-4.6');
   const args = target.mode === 'branch' ? ['--base', target.baseRef] : ['--scope', 'working-tree'];
@@ -130,7 +146,7 @@ async function issue(ctx, sub, argv) {
   if (ctx.provider === 'grok') {
     const context = collectAuthorizedReviewContext(ctx.workspace, resolved, paths);
     evidence.contextSha256 = digest(context.content);
-    evidence.completeInlineInput = hasCompleteInlineInput(context);
+    evidence.completeInlineInput = hasCompleteInlineInput(context, inline);
     env.RC_GROK_INPUT_PATHS = JSON.stringify(paths);
     env.RC_GROK_FINGERPRINT_SHA256 = content.sha256;
     env.RC_GROK_CONTEXT_SHA256 = evidence.contextSha256;

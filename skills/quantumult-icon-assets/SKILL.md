@@ -1,39 +1,23 @@
 ---
 name: quantumult-icon-assets
-description: Create crisp Quantumult-ready icon PNG assets for this Icon repository. Use when adding or refreshing service icons such as OpenAI, Anthropic, or other proxy/app icons that should be sourced from SVG/vector artwork, rendered to 144x144 PNG with transparent background, saved under the repository's quantumult/ folder, and reflected in README raw links.
+description: 为 Icon 仓库新增或刷新 Quantumult 图标，从 SVG 渲染透明 PNG，并同步 README 预览和直链。根目录头像、普通图片和 Clash 规则不适用。
 ---
 
-# Quantumult Icon Assets
+# Quantumult 图标
 
-## Workflow
+交付 `quantumult/<name>.png` 和 README「Quantumult 图标」表中对应的一行。文件名只用小写英文字母、数字、连字符和下划线，刷新时沿用原路径。先核对目标已有改动，保留无关条目。
 
-Use vector artwork whenever possible. Do not upscale small PNGs unless the user explicitly asks for a pixel-preserving resize.
+优先采用用户提供、品牌官方或维护中的图标库的 SVG 原图。选取方形画布，非方形图案按原比例居中留白，避免拉伸。缺少矢量源时说明位图质量限制，未经用户要求不放大小图。
 
-1. Identify a reliable SVG source for the icon, preferably an official brand asset or a maintained icon library page that exposes SVG, such as Bootstrap Icons.
-2. Render the SVG to `quantumult/<name>.png` at `144x144` with an alpha channel.
-3. Validate the output with `sips -g pixelWidth -g pixelHeight -g hasAlpha quantumult/<name>.png` and `file quantumult/<name>.png`.
-4. Update `README.md` to list `quantumult/<name>.png`, using the matching preview path and the repository's existing raw GitHub URL format:
-
-```text
-https://raw.githubusercontent.com/<owner>/<repo>/<branch>/quantumult/<name>.png
-```
-
-5. Keep filenames lowercase, hyphenated or underscored only. Prefer short service names such as `openai.png` and `anthropic.png`.
-
-## Script
-
-Use `scripts/render_svg_icon.py` for the standard path:
+在仓库根目录使用 [渲染脚本](scripts/render_svg_icon.py)。将示例中的源文件和名称换成实际目标，`--source` 也接受 HTTP(S) 直链。
 
 ```bash
-python3 skills/quantumult-icon-assets/scripts/render_svg_icon.py \
-  --source https://icons.getbootstrap.com/assets/icons/openai.svg \
-  --out quantumult/openai.png
+conda run -n py312 python skills/quantumult-icon-assets/scripts/render_svg_icon.py \
+  --source /path/to/service.svg --out quantumult/service.png
+sips -g pixelWidth -g pixelHeight -g hasAlpha quantumult/service.png
+file quantumult/service.png
 ```
 
-The script defaults to `144x144`, supports local SVG paths or `http(s)` URLs, renders with macOS `sips`, and validates the resulting PNG dimensions and alpha channel.
+脚本依赖 macOS `sips`，默认 144×144，校验尺寸和 Alpha 通道后替换目标。还需查看成图，确认背景透明、主体清晰且无裁切、变形或角落缩图。失败时先检查原图、画布和 `viewBox`。
 
-## Notes
-
-- If `sips` renders a tiny icon in the corner, try the direct SVG URL rather than a copied HTML page or thumbnail file.
-- If no vector source is available, tell the user the tradeoff before using a raster source; raster enlargement will usually look soft.
-- Preserve existing user files and unrelated README entries.
+README 预览使用相对路径 `![service](quantumult/service.png)`，直链使用 `https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/service.png`。新增时避免重复行，刷新时仅修正不一致的条目。交付说明来源、实际文件和验证结果，本地完成不代表远程已更新。
