@@ -13,9 +13,11 @@ DSH 没有常设外派、回落或正式 Reviewer 资格。只在用户明确授
 
 只将允许外发的材料放在独立工作目录，提示词写明问题、可读范围、工具限制和验收标准。服务还会收到运行上下文和续聊历史。不要传凭据、环境转储和未脱敏日志。默认保留文件和图片读取，禁用 Shell、写入、技能、子代理、工作流和后台作业。仅本次明确允许联网时设 `DSH_ALLOW_WEB=1`。不要附加 MCP 或扩大目录权限。
 
+本 skill 只用于让 DeepSeek 作答。验证项目插件、技能或 MCP 能否在 dsh 中使用时，需要 Shell、技能和 MCP，而本脚本会禁用它们。这类任务不用本脚本，按项目安装指南直接运行对应 profile。授权、外发材料和逐请求预算仍按上文执行。
+
 ## 一轮调用
 
-本机 macOS，DSH `0.3.0-rc.1`。版本或故障检查在无 `.env` 的临时目录、空白 HOME 和 DSH_HOME 下查 `/usr/local/bin/dsh --version` 和 `/usr/local/bin/dsh headless --help`，无需发送测试题。
+本机 macOS，DSH `0.3.0-rc.2`。版本或故障检查在无 `.env` 的临时目录、空白 HOME 和 DSH_HOME 下查 `/usr/local/bin/dsh --version` 和 `/usr/local/bin/dsh headless --help`，无需发送测试题。
 
 脚本只让 DSH 继承已导出的 `DEEPSEEK_API_KEY` 用于认证，不加载交互 shell、用户 profile 或凭据文件，不打印密钥。每个主题使用独立私有目录，工作区与记录区分开，均不含 `.env`。保留本次绝对路径，第三个参数用新轮次目录的绝对路径。
 
