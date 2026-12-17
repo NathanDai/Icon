@@ -4,9 +4,10 @@ macOS，`/usr/local/bin/dsh headless`，`deepseek-official/deepseek-flash`，`hi
 
 ## 实测结果
 
-- **离线核对**：在临时目录、空白 HOME 和 DSH_HOME 下核对。`headless --help` 有 `--permission-mode`、`--approval-policy`、`--json`、`--session-id`，顶层有 `--patch`。脚本 patch 禁用或配置的 24 个组件 ID 在 `--dump-default-config` 中均存在，默认模型为 `deepseek-official` / `deepseek-flash`。默认配置不含 MCP 服务器，`tool-plugin-manager` 默认禁用。
+- **离线核对**：在临时目录、空白 HOME 和 DSH_HOME 下核对。`headless --help` 有 `--permission-mode`、`--approval-policy`、`--json`、`--session-id`，顶层有 `--patch`。脚本默认 patch 禁用或配置的 26 个组件 ID 在 `--dump-default-config` 中均存在，且 `--dump-config` 合成结果与 patch 一致。脚本只接受 `deepseek-official/` 下的 `deepseek-flash`。默认配置不含 MCP 服务器，`tool-plugin-manager` 默认禁用。
+- **会话日志与插件清单**：为将外发限于模型作答所需，脚本禁用 `session-log-deepseek` 和 `plugin-package-inventory-deepseek`，避免潜在的额外上报。本次仅实测 DSH 离线配置合成，组件的实际行为和变更后的真实模型响应均未实测。
 - **真实首轮**：脚本从独立工作区调用一次 `read`，读取仅含随机码的文本文件。退出码 0，`tool_result.status == "completed"`，两对 `step_start` 与 `step_end`，末事件 `final.reason.kind == "completed"`，答案与随机码逐字一致。
-- **未实测**：续聊、图片读取、Web、Pro、其他推理强度和异常退出码（65、78、124）。
+- **未实测**：续聊、图片读取、Web、其他推理强度和异常退出码（65、78、124）。
 
 一轮输入可以产生多个模型步骤。按用户给出的预算单位预扣并记录实际轮次与步骤，不能用 `result.json` 的 `steps` 证明底层网络请求总数。
 

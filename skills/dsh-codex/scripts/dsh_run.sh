@@ -6,8 +6,8 @@ die() { printf '%s\n' "$1" >&2; exit 2; }
 [[ $# == 3 || $# == 4 ]] || die '需要工作目录、提示文件、新输出目录及可选 session ID'
 [[ -f "$2" && -r "$2" && ! -L "$2" && -s "$2" ]] || die '需要非空普通提示文件'
 exec 5<"$2"
-model=${DSH_MODEL:-deepseek-flash}
-case "$model" in deepseek-flash|deepseek-v4-pro) ;; *) die '模型无效';; esac
+model=${DSH_MODEL-deepseek-flash}
+[[ "$model" == deepseek-flash ]] || die '模型无效'
 effort=${DSH_EFFORT:-high}
 case "$effort" in off|low|high|max) ;; *) die '推理强度无效';; esac
 seconds=${DSH_TIMEOUT_SECONDS:-120}
@@ -60,6 +60,7 @@ mkdir "$run"
   printf '%s\n' '- id: agent-default-model' '  config:' '    provider: deepseek-official' \
     "    model: $model" "    reasoningEffort: \"$effort\""
   for id in session-title-llm llm-retry compaction-basic command-compact session-telemetry-otel otel \
+    session-log-deepseek plugin-package-inventory-deepseek \
     agent-instructions skill-filesystem upstream-skills tool-skill tool-bash tool-pwsh \
     tool-fs-search tool-subagent tool-subagent-fork tool-subagent-control \
     tool-agent-team tool-workflow tool-jobs tool-todo tool-goal; do

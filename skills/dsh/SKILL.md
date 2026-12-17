@@ -9,7 +9,7 @@ description: Claude Commander 在用户明确授权后，用本机 DeepSeek Harn
 
 DSH 没有常设外派、回落或正式 Reviewer 资格。只在用户明确授权本次任务、发送至 DeepSeek 的材料及逐请求预算后使用。受派 worker 不自行开辟调用路径。把输出作为候选意见，由 Claude 核实证据。代码实现和修复沿用 Commander 的路由。
 
-按用户指定的单位预扣和核对预算，记录首轮、失败、续聊、冒烟、重试及工具返回后的模型步骤。实测读取一次文本文件用了一个 CLI 输入轮次、两个模型步骤。预算不足或无法落实上限就不启动。[脚本](scripts/dsh_run.sh) 关闭自动重试、标题生成和上下文压缩，但无法硬限网络请求数。用户要求硬上限时，须有可执行的限额机制。
+按用户指定的单位预扣和核对预算，记录首轮、失败、续聊、冒烟、重试及工具返回后的模型步骤。实测读取一次文本文件用了一个 CLI 输入轮次、两个模型步骤。预算不足或无法落实上限就不启动。[脚本](scripts/dsh_run.sh) 关闭自动重试、标题生成和上下文压缩，并禁用会话日志和插件清单的 DeepSeek 组件，但无法硬限网络请求数。用户要求硬上限时，须有可执行的限额机制。
 
 只将允许外发的材料放在独立工作目录，提示词写明问题、可读范围、工具限制和验收标准。服务还会收到运行上下文和续聊历史。不要传凭据、环境转储和未脱敏日志。默认保留文件和图片读取，禁用 Shell、写入、技能、子代理、工作流和后台作业。仅本次明确允许联网时设 `DSH_ALLOW_WEB=1`。不要附加 MCP 或扩大目录权限。
 
@@ -34,7 +34,7 @@ PROMPT
 bash "$runner" "$base/work" "$base/prompt.txt" "$base/runs/first"
 ```
 
-采用 `read-only + never`，默认 `deepseek-official/deepseek-flash`、`high`。用户指定 Pro 时设 `DSH_MODEL=deepseek-v4-pro`。需要时在本次命令前设置 `DSH_EFFORT`（off、low、high 或 max）和 `DSH_TIMEOUT_SECONDS`（默认 120，正整数，最多六位）。[当前版本实测](references/flags.md) 用于排障或版本复核。
+采用 `read-only + never`，默认推理强度为 `high`。脚本只用 `deepseek-official/deepseek-flash`。需要时在本次命令前设置 `DSH_EFFORT`（off、low、high 或 max）和 `DSH_TIMEOUT_SECONDS`（默认 120，正整数，最多六位）。[当前版本实测](references/flags.md) 用于排障或版本复核。
 
 长任务可用 Bash 的 `run_in_background`，按原 task ID 跟到进程退出。观察超时先对账。
 

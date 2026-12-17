@@ -88,12 +88,16 @@ def test_file_tools_and_resume(invoke):
     assert json.loads((first / 'result.json').read_text())['steps'] == 2
     patch = {row['id']: row for row in yaml.safe_load((first / 'dispatch.yml').read_text())}
     assert patch['tool-fs']['config'] == dict(read=True, readImage=True, write=False, edit=False, applyPatch=False)
-    assert all(patch[key]['disabled'] for key in ('tool-web', 'tool-bash', 'tool-subagent', 'llm-retry', 'compaction-basic'))
+    assert all(patch[key]['disabled'] for key in (
+        'tool-web', 'tool-bash', 'tool-subagent', 'llm-retry', 'compaction-basic',
+        'session-log-deepseek', 'plugin-package-inventory-deepseek',
+    ))
     sid = (first / 'session-id').read_text().strip()
     assert run('normal', 'second', 'session-unknown').returncode == 2
-    assert run('normal', 'second', sid, DSH_MODEL='deepseek-v4-pro').returncode == 2
+    mismatch = run('normal', 'second', sid, DSH_EFFORT='low')
+    assert mismatch.returncode == 2 and mismatch.stderr == '模型、强度或工作目录不符\n'
     assert run('wrong-id', 'wrong', sid).returncode == 65
-    assert run('normal', 'second', sid, DSH_ALLOW_WEB='1').returncode == 0
+    assert run('normal', 'second', sid, DSH_ALLOW_WEB='1', DSH_MODEL='deepseek-flash').returncode == 0
     assert 'tool-web' not in (runs / 'second/dispatch.yml').read_text()
     assert run('normal', 'second', sid).returncode == 2
     assert (runs / 'second/answer.txt').read_text() == 'ok\n'
@@ -114,7 +118,9 @@ def test_preflight(invoke):
     assert run(DEEPSEEK_API_KEY='').returncode == 78
     assert run(DSH_TIMEOUT_SECONDS='0').returncode == 2
     assert run(DSH_EFFORT='invalid').returncode == 2
-    assert run(DSH_MODEL='invalid').returncode == 2
+    for model in ('invalid', 'deepseek-v4-pro', ''):
+        rejected = run(DSH_MODEL=model)
+        assert rejected.returncode == 2 and rejected.stderr == '模型无效\n'
     assert not list(runs.iterdir())
 
 
