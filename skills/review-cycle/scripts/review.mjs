@@ -193,17 +193,20 @@ async function query(ctx, sub, argv) {
   const directory = evidenceDirectory(ctx.workspace);
   const source = opts['--receipt'] === '-' ? JSON.parse(fs.readFileSync(0, 'utf8')) : readReceiptFile(directory, opts['--receipt']);
   requireThat(!source.error && !source.report && !source.status, 'dispatch-receipt-required');
-  const original = issuedFile(directory, ctx, opts.positional[0]);
+  // Use the supplied namespace only for the lookup hash until the private record matches.
+  requireThat(typeof source.namespace === 'string' && path.isAbsolute(source.namespace), 'receipt-identity-mismatch');
+  const original = issuedFile(directory, {...ctx, namespace: source.namespace}, opts.positional[0]);
   requireThat(fs.existsSync(original), 'dispatch-record-missing');
   const receipt = readReceiptFile(directory, original);
   requireThat(same(source, receipt), 'dispatch-record-mismatch');
   requireThat((!process.env.RC_TASK_ID || process.env.RC_TASK_ID === receipt.taskId)
     && (!process.env.RC_ATTEMPT || process.env.RC_ATTEMPT === receipt.attempt), 'receipt-task-attempt-mismatch');
   requireThat(receipt.jobId === opts.positional[0] && receipt.provider === ctx.provider
-    && receipt.workspace === ctx.workspace && receipt.namespace === ctx.namespace
+    && receipt.workspace === ctx.workspace
     && same(receipt.plugin, ctx.plugin) && receipt.sessionId === ctx.sessionId, 'receipt-identity-mismatch');
   requireThat([...commands.values()].some(([p, kind]) => p === ctx.provider && kind === receipt.kind
     && ['review', 'adversarial-review', 'critique'].includes(kind)), 'receipt-kind-mismatch');
+  ctx = {...ctx, namespace: receipt.namespace};
   evidence = receipt;
   const verify = async () => requireThat(same(receipt.content,
     await fingerprint(ctx.workspace, receipt.target, normalizePaths(receipt.paths))), 'review-input-changed');
@@ -273,7 +276,9 @@ async function main() {
   const [provider, sub] = commands.get(cmd);
   const plugin = pluginFor(provider, workspace);
   requireThat(plugin, 'plugin-disabled');
-  const namespace = path.resolve(process.env.CLAUDE_PLUGIN_DATA || defaultNamespace(provider));
+  const configured = process.env.CLAUDE_PLUGIN_DATA && path.resolve(process.env.CLAUDE_PLUGIN_DATA);
+  const namespace = !configured || Object.keys(providers).some(peer => peer !== provider && configured === defaultNamespace(peer))
+    ? defaultNamespace(provider) : configured;
   const sessionId = process.env[providers[provider].session] || null;
   const ctx = {provider, plugin, workspace, namespace, sessionId};
   if (['review', 'adversarial-review', 'critique'].includes(sub)) await issue(ctx, sub, argv);

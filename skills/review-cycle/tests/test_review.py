@@ -8,7 +8,7 @@ import zlib
 
 import pytest
 
-RC = Path(__file__).resolve().parents[1] / 'scripts/rc.sh'
+RC = Path(__file__).resolve().parents[1] / 'scripts/review.mjs'
 JOB = 'review-aaaa-1111'
 OTHR = 'review-bbbb-2222'
 
@@ -17,6 +17,7 @@ import fs from 'node:fs';
 const [cmd, ...args] = process.argv.slice(2);
 const provider = process.env.FAKE_PROVIDER;
 const mode = process.env.FAKE_MODE || '';
+if (process.env.EXPECTED_NAMESPACE && process.env.CLAUDE_PLUGIN_DATA !== process.env.EXPECTED_NAMESPACE) process.exit(9);
 const record = {id: 'review-aaaa-1111', workspaceRoot: process.cwd(), kind: process.env.FAKE_KIND || 'review',
   sessionId: 'session-one', title: 'same title', status: ['running','failed','cancelled'].includes(mode) ? mode : 'completed', threadId: 'exact-thread'};
 const other = {...record, id: 'review-bbbb-2222', threadId: mode === 'ambiguous' ? record.threadId : 'other-thread'};
@@ -114,7 +115,7 @@ def setup(tmp_path):
     write_json(config / 'settings.json', {'enabledPlugins': dict.fromkeys(entries, True)})
 
     def run(*args, stdin=None, **overrides):
-        proc = subprocess.run([str(RC), *map(str, args)], cwd=repo,
+        proc = subprocess.run(['node', str(RC), *map(str, args)], cwd=repo,
                               env={**env, 'FAKE_PROVIDER': args[0].split('-')[0], **overrides}, input=stdin, capture_output=True, text=True)
         return proc.returncode, json.loads(proc.stdout)
     return run, repo, evidence / 'receipt.json', git, base
@@ -137,6 +138,8 @@ def test_exact_result(setup, provider, query, result):
         assert code == 0 and report['report'] == 'actual report' and report['jobId'] == receipt['jobId']
     else:
         assert code and report['error'] == 'worker-input-unverified' and 'report' not in report
+    assert run(result, JOB, '--receipt', file, CLAUDE_PLUGIN_DATA='/other-namespace',
+               EXPECTED_NAMESPACE=receipt['namespace']) == (code, report)
     assert run(query, '--all')[1]['inventoryOnly']
     assert run(query, JOB, '--receipt', file, RC_ATTEMPT='2')[0]
     output_file = file.with_name('completed.json')
@@ -146,9 +149,43 @@ def test_exact_result(setup, provider, query, result):
     for cmd, job, mode in [(query, JOB, 'wrong-id'), (result, JOB, 'wrong-stored-id'), (result, OTHR, ''), (result, JOB, 'exit')]:
         code, output = run(cmd, job, '--receipt', file, FAKE_MODE=mode)
         assert code and output['status'] == 'UNKNOWN' and 'report' not in output
-    assert run(result, JOB, '--receipt', file, CLAUDE_PLUGIN_DATA='/other-namespace')[0]
     assert run(query, JOB, '--receipt', file, FAKE_MODE='running')[1]['status'] == 'running'
     assert run(result, JOB, '--receipt', file, FAKE_MODE='running')[0]
+
+
+@pytest.mark.parametrize('provider,own,peer', [
+    ('codex', 'codex-openai-codex', 'grok-build-xai-grok-build'),
+    ('grok', 'grok-build-xai-grok-build', 'codex-openai-codex'),
+])
+@pytest.mark.parametrize('custom', [False, True])
+def test_dispatch_namespace(setup, tmp_path, provider, own, peer, custom):
+    run, _, _, _, _ = setup
+    data = tmp_path / 'home/.claude/plugins/data'
+    inherited = (tmp_path / 'custom' if custom else data) / peer
+    expected = str(inherited if custom else data / own)
+    code, receipt = run(provider + '-review', '--path', '.', CLAUDE_PLUGIN_DATA=str(inherited) + '/.',
+                        EXPECTED_NAMESPACE=expected)
+    assert code == 0 and receipt['namespace'] == expected
+    query = 'codex-status' if provider == 'codex' else 'grok-runs'
+    code, output = run(query, JOB, '--receipt', '-', stdin=json.dumps(receipt),
+                       FAKE_MODE='running', EXPECTED_NAMESPACE=expected)
+    assert code == 0 and output['status'] == 'running'
+
+
+def test_old_codex_receipt_in_grok_namespace_requires_issued_record(setup, tmp_path):
+    run, _, file, _, _ = setup
+    _, current = run('codex-review', '--path', '.')
+    namespace = str(tmp_path / 'home/.claude/plugins/data/grok-build-xai-grok-build')
+    legacy = dict(current, namespace=namespace)
+    write_json(file, legacy)
+    calls = (tmp_path / 'calls').read_text()
+    assert run('codex-result', JOB, '--receipt', file)[1]['error'] == 'dispatch-record-missing'
+    assert (tmp_path / 'calls').read_text() == calls
+    # Reproduce the pre-fix private record for the same job ID under the other namespace.
+    key = json.dumps(['codex', legacy['workspace'], namespace, JOB], ensure_ascii=False, separators=(',', ':'))
+    write_json(file.parent / ('.issued-' + hashlib.sha256(key.encode()).hexdigest() + '.json'), legacy)
+    code, result = run('codex-result', JOB, '--receipt', file, EXPECTED_NAMESPACE=namespace)
+    assert code == 0 and result['namespace'] == namespace and result['report'] == 'actual report'
 
 
 def test_codex_stdout_not_time_or_title(setup):
