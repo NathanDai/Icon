@@ -1,0 +1,125 @@
+--- grok-bridge.mjs
++++ grok-bridge.mjs
+@@ -2,6 +2,8 @@
+ 
+ import { spawn } from "node:child_process";
+ import fs from "node:fs";
++import { createHash, randomUUID } from "node:crypto";
++import { homedir } from "node:os";
+ import path from "node:path";
+ import process from "node:process";
+ import { fileURLToPath } from "node:url";
+@@ -9,7 +11,7 @@
+ import { parseArgs, splitRawArgumentString } from "./lib/args.mjs";
+ import { resolveClaudeSessionPath } from "./lib/claude-session-transfer.mjs";
+ import { readStdinIfPiped } from "./lib/fs.mjs";
+-import { collectReviewContext, ensureGitRepository, resolveReviewTarget } from "./lib/git.mjs";
++import { collectAuthorizedReviewContext, collectReviewContext, ensureGitRepository, resolveReviewTarget } from "./lib/git.mjs";
+ import {
+   buildReviewPrompt,
+   DEFAULT_CONTINUE_PROMPT,
+@@ -295,17 +297,75 @@
+   return null;
+ }
+ 
+-async function executeReviewRun(request) {
+-  ensureGrokAvailable(request.cwd);
+-  ensureGitRepository(request.cwd);
++// Local hotfix: bind a background review to the bytes collected by this worker.
++const reviewCycleFingerprint = () => import(path.join(homedir(), ".claude/skills/review-cycle/scripts/fingerprint.mjs"));
++
++function managedInputError(error, fallback) {
++  return new Error(["diff-outside-authorized-paths", "credential-file-in-review-scope"].includes(error?.message)
++    ? error.message : fallback);
++}
++
++async function workerFingerprint(workspace, target, failureReason) {
++  try {
++    const { fingerprint, normalizePaths } = await reviewCycleFingerprint();
++    const paths = normalizePaths(JSON.parse(process.env.RC_GROK_INPUT_PATHS ?? '["."]'));
++    const scope = target.mode === "branch" ? { mode: "branch", baseRef: target.baseRef } : { mode: "working-tree" };
++    return await fingerprint(workspace, scope, paths);
++  } catch (error) {
++    if (failureReason) throw managedInputError(error, failureReason);
++    return null;
++  }
++}
+ 
++async function executeReviewRun(request, worker) {
++  const scopedWorker = worker && process.env.RC_GROK_INPUT_PATHS !== undefined;
++  if (!scopedWorker) ensureGrokAvailable(request.cwd);
++  const repoRoot = ensureGitRepository(request.cwd);
++
++  const workspace = worker ? fs.realpathSync(repoRoot) : null;
++  if (scopedWorker) {
++    try {
++      const { preflightWorkingTree } = await reviewCycleFingerprint();
++      preflightWorkingTree(workspace);
++    } catch (error) {
++      throw managedInputError(error, "worker-preflight-failed");
++    }
++  }
+   const target = resolveReviewTarget(request.cwd, {
+     base: request.base,
+     scope: request.scope
+   });
+   const focusText = request.focusText?.trim() ?? "";
+   const reviewName = request.reviewName ?? "Review";
+-  const context = collectReviewContext(request.cwd, target);
++  const before = worker ? await workerFingerprint(workspace, target, scopedWorker && "worker-before-fingerprint-failed") : null;
++  const expected = process.env.RC_GROK_FINGERPRINT_SHA256;
++  if (scopedWorker && (!/^[a-f0-9]{64}$/.test(expected) || before?.sha256 !== expected)) {
++    throw new Error("worker-before-fingerprint-mismatch");
++  }
++  let context;
++  try {
++    context = scopedWorker
++      ? collectAuthorizedReviewContext(request.cwd, target, JSON.parse(process.env.RC_GROK_INPUT_PATHS))
++      : collectReviewContext(request.cwd, target);
++  } catch (error) {
++    if (scopedWorker) throw managedInputError(error, "worker-context-collection-failed");
++    throw error;
++  }
++  const sessionId = worker ? randomUUID() : undefined;
++  if (worker) {
++    const workerInput = {
++      jobId: worker.jobId, threadId: sessionId, workspace, before,
++      after: await workerFingerprint(workspace, target, scopedWorker && "worker-after-fingerprint-failed"),
++      inputMode: context.inputMode,
++      contextSha256: createHash("sha256").update(context.content).digest("hex")
++    };
++    if (scopedWorker) {
++      if (workerInput.after?.sha256 !== expected) throw new Error("worker-after-fingerprint-mismatch");
++      if (workerInput.contextSha256 !== process.env.RC_GROK_CONTEXT_SHA256) throw new Error("worker-context-mismatch");
++      ensureGrokAvailable(request.cwd);
++    }
++    patchJobIfActive(worker.workspaceRoot, worker.jobId, { workerInput });
++  }
+ 
+   let prompt;
+   let structured = false;
+@@ -326,4 +386,5 @@
+   }
+ 
+   const result = await runHeadlessAgent(context.repoRoot, {
++    sessionId,
+     prompt,
+@@ -716,7 +777,8 @@
+   };
+ 
+   if (options.background && !options.wait) {
+-    ensureGrokAvailable(cwd);
++    // Local hotfix: a managed worker verifies its input before even probing the CLI version.
++    if (process.env.RC_GROK_INPUT_PATHS === undefined) ensureGrokAvailable(cwd);
+     const { payload } = enqueueBackgroundJob(cwd, job, request);
+     outputCommandResult(payload, renderQueuedTaskLaunch(payload), options.json);
+     return;
+@@ -859,7 +921,7 @@
+ 
+   const runner =
+     request.kind === "review" || storedJob.jobClass === "review"
+-      ? () => executeReviewRun({ ...request, onProgress: progress })
++      ? () => executeReviewRun({ ...request, onProgress: progress }, { workspaceRoot, jobId: options["job-id"] })
+       : () => executeTaskRun({ ...request, onProgress: progress });
+ 
+   await runTrackedJob(

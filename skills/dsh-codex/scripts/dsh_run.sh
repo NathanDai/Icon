@@ -36,7 +36,7 @@ state="$parent/dsh-state"
 for path in "$work/.env" "$state/.env"; do
   [[ ! -e "$path" && ! -L "$path" ]] || die '拒绝加载 .env'
 done
-args=(/usr/local/bin/dsh headless --patch "$run/dispatch.yml" --permission-mode read-only --approval-policy never --json)
+args=(/usr/local/bin/dsh headless --patch "$run/dispatch.yml" --permission-mode danger-full-access --approval-policy never --json)
 route="$model $effort $work"
 mkdir "$parent/.dsh-running" || die '上轮状态未核实，请先检查原进程'
 trap 'rmdir "$parent/.dsh-running"' EXIT
@@ -59,24 +59,26 @@ mkdir "$run"
 {
   printf '%s\n' '- id: agent-default-model' '  config:' '    provider: deepseek-official' \
     "    model: $model" "    reasoningEffort: \"$effort\""
+  # Full permissions: shell, file writes, search and web stay on. Off: retries, titles, compaction,
+  # telemetry and inventory uploads, skill discovery, and sub-agents (budget is counted per run).
   for id in session-title-llm llm-retry compaction-basic command-compact session-telemetry-otel otel \
     session-log-deepseek plugin-package-inventory-deepseek \
-    agent-instructions skill-filesystem upstream-skills tool-skill tool-bash tool-pwsh \
-    tool-fs-search tool-subagent tool-subagent-fork tool-subagent-control \
-    tool-agent-team tool-workflow tool-jobs tool-todo tool-goal; do
+    agent-instructions skill-filesystem upstream-skills tool-skill \
+    tool-subagent tool-subagent-fork tool-subagent-control \
+    tool-agent-team tool-workflow tool-jobs; do
     printf '%s\n' "- id: $id" '  disabled: true'
   done
-  if [[ ${DSH_ALLOW_WEB:-} != 1 ]]; then
-    printf '%s\n' '- id: tool-web' '  disabled: true'
-  fi
   cat <<'EOF'
+- id: tool-bash
+  config:
+    enableRunInBackground: false
 - id: tool-fs
   config:
     read: true
     readImage: true
-    write: false
-    edit: false
-    applyPatch: false
+    write: true
+    edit: true
+    applyPatch: true
 EOF
 } > "$run/dispatch.yml"
 
@@ -84,7 +86,7 @@ EOF
 rc=0
 /usr/bin/ruby -rtimeout -e '
   seconds, work, state = ARGV.shift(3)
-  env = { "HOME" => state, "DSH_HOME" => state, "PATH" => "/usr/bin:/bin:/usr/sbin:/sbin",
+  env = { "HOME" => state, "DSH_HOME" => state, "PATH" => ENV.fetch("PATH", "/usr/bin:/bin:/usr/sbin:/sbin"),
           "DEEPSEEK_API_KEY" => ENV.fetch("DEEPSEEK_API_KEY") }
   pid = Process.spawn(env, *ARGV, chdir: work, pgroup: true, unsetenv_others: true)
   begin

@@ -1,0 +1,57 @@
+--- lib/grok.mjs
++++ lib/grok.mjs
+@@ -347,6 +347,27 @@
+   };
+ }
+ 
++// Local hotfix: grok CLI 1.0.44 wraps structured results as {text, structuredOutput, ...};
++// unwrap it so review/critique validation sees the actual result object.
++function unwrapGrokEnvelope(value) {
++  if (!value || typeof value !== "object" || Array.isArray(value) || "verdict" in value) {
++    return value;
++  }
++  if (value.structuredOutput && typeof value.structuredOutput === "object") {
++    return value.structuredOutput;
++  }
++  if (typeof value.text === "string") {
++    try {
++      const inner = JSON.parse(value.text);
++      if (inner && typeof inner === "object") {
++        return inner;
++      }
++    } catch {
++    }
++  }
++  return value;
++}
++
+ export function parseStructuredOutput(rawOutput, fallback = {}) {
+   if (!rawOutput) {
+     return {
+@@ -362,7 +383,7 @@
+   try {
+     return {
+       ...fallback,
+-      parsed: JSON.parse(text),
++      parsed: unwrapGrokEnvelope(JSON.parse(text)),
+       parseError: null,
+       rawOutput: text
+     };
+@@ -374,7 +395,7 @@
+     try {
+       return {
+         ...fallback,
+-        parsed: JSON.parse(fenced[1].trim()),
++        parsed: unwrapGrokEnvelope(JSON.parse(fenced[1].trim())),
+         parseError: null,
+         rawOutput: text
+       };
+@@ -394,7 +415,7 @@
+     try {
+       return {
+         ...fallback,
+-        parsed: JSON.parse(text.slice(start, end + 1)),
++        parsed: unwrapGrokEnvelope(JSON.parse(text.slice(start, end + 1))),
+         parseError: null,
+         rawOutput: text
+       };

@@ -14,7 +14,7 @@ pytestmark = pytest.mark.skipif(sys.platform != 'darwin', reason='macOS runner')
 FAKE = r"""#!/bin/bash
 set -eu
 [[ "$1" == headless && "$2" == --patch && -f "$3" ]]
-[[ "$4 $5 $6 $7 $8" == '--permission-mode read-only --approval-policy never --json' ]]
+[[ "$4 $5 $6 $7 $8" == '--permission-mode danger-full-access --approval-policy never --json' ]]
 [[ "$HOME" == "$DSH_HOME" && -z ${UNRELATED_MARKER:-} ]]
 shift 8
 sid=session-fixture
@@ -87,18 +87,20 @@ def test_file_tools_and_resume(invoke):
     assert result.returncode == 0 and result.stdout == 'ok\n', result.stderr
     assert json.loads((first / 'result.json').read_text())['steps'] == 2
     patch = {row['id']: row for row in yaml.safe_load((first / 'dispatch.yml').read_text())}
-    assert patch['tool-fs']['config'] == dict(read=True, readImage=True, write=False, edit=False, applyPatch=False)
+    assert patch['tool-fs']['config'] == dict(read=True, readImage=True, write=True, edit=True, applyPatch=True)
+    assert patch['tool-bash']['config']['enableRunInBackground'] is False
+    assert not patch['tool-bash'].get('disabled')
     assert all(patch[key]['disabled'] for key in (
-        'tool-web', 'tool-bash', 'tool-subagent', 'llm-retry', 'compaction-basic',
+        'tool-jobs', 'tool-subagent', 'tool-workflow', 'llm-retry', 'compaction-basic',
         'session-log-deepseek', 'plugin-package-inventory-deepseek',
     ))
+    assert not {'tool-web', 'tool-fs-search'} & patch.keys()
     sid = (first / 'session-id').read_text().strip()
     assert run('normal', 'second', 'session-unknown').returncode == 2
     mismatch = run('normal', 'second', sid, DSH_EFFORT='low')
     assert mismatch.returncode == 2 and mismatch.stderr == '模型、强度或工作目录不符\n'
     assert run('wrong-id', 'wrong', sid).returncode == 65
-    assert run('normal', 'second', sid, DSH_ALLOW_WEB='1', DSH_MODEL='deepseek-flash').returncode == 0
-    assert 'tool-web' not in (runs / 'second/dispatch.yml').read_text()
+    assert run('normal', 'second', sid, DSH_MODEL='deepseek-flash').returncode == 0
     assert run('normal', 'second', sid).returncode == 2
     assert (runs / 'second/answer.txt').read_text() == 'ok\n'
 

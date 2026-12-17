@@ -471,10 +471,14 @@ let count = 0;
 const execFileSync = cp.execFileSync;
 cp.execFileSync = function(command, args, options) {
   if (process.env.FIXTURE_CHANGE === 'transient-outside' && command === 'git' &&
-      args.join(' ') === 'ls-files --others --exclude-standard -z --') {
+      args[0] === '--no-optional-locks' && args[1] === '--literal-pathspecs' &&
+      args[2] === '-C' && args[3] === process.cwd() &&
+      args.slice(4).join(' ') === 'ls-files --others --exclude-standard -z --') {
     fs.writeFileSync('范围外.txt', 'fixture');
-    try { return execFileSync(command, args, options); }
-    finally { fs.unlinkSync('范围外.txt'); }
+    try {
+      fs.writeFileSync(process.env.INJECTION_MARKER, 'injected', {flag: 'wx'});
+      return execFileSync(command, args, options);
+    } finally { fs.unlinkSync('范围外.txt'); }
   }
   return execFileSync(command, args, options);
 };
@@ -493,7 +497,12 @@ cp.spawnSync = function(command, args, options) {
 };
 syncBuiltinESMExports();
 """)
-    collect(failure=reason, NODE_OPTIONS='--import=' + hook.as_uri(), FIXTURE_CHANGE=change)
+    marker = tmp_path / 'injection'
+    collect(failure=reason, NODE_OPTIONS='--import=' + hook.as_uri(), FIXTURE_CHANGE=change,
+            INJECTION_MARKER=str(marker))
+    if change == 'transient-outside':
+        assert marker.read_text() == 'injected'
+        assert not (repo / '范围外.txt').exists()
     assert query('runs')[1]['status'] == 'failed'
 
 

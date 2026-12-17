@@ -1,0 +1,124 @@
+--- lib/state.mjs
++++ lib/state.mjs
+@@ -1,4 +1,4 @@
+-import { createHash } from "node:crypto";
++import { createHash, randomUUID } from "node:crypto";
+ import fs from "node:fs";
+ import os from "node:os";
+ import path from "node:path";
+@@ -14,6 +14,8 @@
+ const MAX_JOBS = 50;
+ const LOCK_MAX_ATTEMPTS = 100;
+ const LOCK_RETRY_MS = 20;
++// Local hotfix: age is only a fallback for locks without a valid owner pid.
++const LOCK_STALE_MS = 10_000;
+ 
+ function nowIso() {
+   return new Date().toISOString();
+@@ -84,36 +86,88 @@
+   );
+   fs.writeFileSync(tempPath, content, "utf8");
+   fs.renameSync(tempPath, filePath);
++}
++
++function isStaleLock(lockPath) {
++  let text;
++  try {
++    text = fs.readFileSync(lockPath, "utf8").trim();
++  } catch (error) {
++    // Missing files and transient I/O errors are not evidence of a stale owner.
++    if (error?.code !== "EACCES" && error?.code !== "EPERM") return false;
++    text = "";
++  }
++  const owner = Number(text);
++  if (!/^\d+$/.test(text) || owner <= 0 || owner > 0x7fffffff) {
++    const stat = fs.statSync(lockPath, { throwIfNoEntry: false });
++    return stat?.isFile() && Date.now() - stat.mtimeMs > LOCK_STALE_MS;
++  }
++  try {
++    process.kill(owner, 0);
++    return false;
++  } catch (error) {
++    return error?.code === "ESRCH";
++  }
++}
++
++function releaseLock(lockPath, owner) {
++  try {
++    if (fs.readFileSync(lockPath, "utf8") === owner) fs.unlinkSync(lockPath);
++  } catch (error) {
++    if (error?.code !== "ENOENT") throw error;
++  }
++}
++
++function tryLock(lockPath, candidate, owner) {
++  try {
++    fs.linkSync(candidate, lockPath);
++    return true;
++  } catch (error) {
++    if (error?.code !== "EEXIST") throw error;
++  }
++
++  // Serialize stale removals: a second waiter must recheck after the first
++  // has unlinked the old lock. The cleanup lock itself can outlive a crash.
++  if (!isStaleLock(lockPath)) return false;
++  const cleanup = `${lockPath}.reap`;
++  if (!tryLock(cleanup, candidate, owner)) return false;
++  try {
++    if (isStaleLock(lockPath)) fs.unlinkSync(lockPath);
++  } finally {
++    releaseLock(cleanup, owner);
++  }
++  return false;
+ }
+ 
+ export function withStateLock(cwd, fn) {
+   ensureStateDir(cwd);
+   const lockPath = path.join(resolveStateDir(cwd), LOCK_FILE_NAME);
+-
+-  for (let attempt = 0; attempt < LOCK_MAX_ATTEMPTS; attempt += 1) {
+-    let fd = null;
++  const owner = String(process.pid);
++  // Publish a complete pid atomically, even if the writer stalls before writing it.
++  let candidate = `${lockPath}.${randomUUID()}.tmp`;
++  const fd = fs.openSync(candidate, "wx");
++  try {
+     try {
+-      fd = fs.openSync(lockPath, "wx");
+-    } catch (error) {
+-      if (error?.code === "EEXIST") {
+-        sleepMs(LOCK_RETRY_MS);
+-        continue;
+-      }
+-      throw error;
++      if (fs.writeSync(fd, owner) !== owner.length) throw new Error("Incomplete state lock pid");
++    } finally {
++      fs.closeSync(fd);
+     }
+ 
+-    try {
+-      return fn();
+-    } finally {
+-      try {
+-        fs.closeSync(fd);
+-      } catch {
++    for (let attempt = 0; attempt < LOCK_MAX_ATTEMPTS; attempt += 1) {
++      if (!tryLock(lockPath, candidate, owner)) {
++        sleepMs(LOCK_RETRY_MS);
++        continue;
+       }
+       try {
+-        fs.unlinkSync(lockPath);
+-      } catch {
++        fs.unlinkSync(candidate);
++        candidate = null;
++        return fn();
++      } finally {
++        releaseLock(lockPath, owner);
+       }
+     }
++  } finally {
++    if (candidate) fs.unlinkSync(candidate);
+   }
+ 
+   throw new Error(`Timed out acquiring state lock at ${lockPath}`);

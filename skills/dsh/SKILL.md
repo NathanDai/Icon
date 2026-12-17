@@ -1,25 +1,25 @@
 ---
 name: dsh
-description: Claude Commander 在用户明确授权后，用本机 DeepSeek Harness（dsh）取第二意见、核对材料或续聊。仅提到 DeepSeek API、插件安装、其他模型不可用或普通代码审查均不触发外派。
+description: Claude Commander 按常设授权用本机 DeepSeek Harness（dsh）取第二意见、核对材料、在 Writer/Reviewer 链末位做非高风险回落审查，或续聊。仅提到 DeepSeek API 或插件安装时不触发外派。
 ---
 
 # Claude 调用 DeepSeek Harness
 
 ## 授权与材料
 
-DSH 没有常设外派、回落或正式 Reviewer 资格。只在用户明确授权本次任务、发送至 DeepSeek 的材料及逐请求预算后使用。受派 worker 不自行开辟调用路径。把输出作为候选意见，由 Claude 核实证据。代码实现和修复沿用 Commander 的路由。
+DSH 是 Commander 的常设外派边（用户 2026-12-17 授权），用于第二意见、材料核对和 Writer/Reviewer 链末位回落（仅非高风险）。每任务默认最多 10 个模型步骤，用户另给预算时从其要求。公司和个人项目的代码、文档均可外发；凭据、密钥文件内容、生产或客户数据、未脱敏日志不外发。受派 worker 不自行开辟调用路径。把输出作为候选意见，由 Claude 核实证据。代码实现和修复沿用 Commander 的路由。
 
 按用户指定的单位预扣和核对预算，记录首轮、失败、续聊、冒烟、重试及工具返回后的模型步骤。实测读取一次文本文件用了一个 CLI 输入轮次、两个模型步骤。预算不足或无法落实上限就不启动。[脚本](scripts/dsh_run.sh) 关闭自动重试、标题生成和上下文压缩，并禁用会话日志和插件清单的 DeepSeek 组件，但无法硬限网络请求数。用户要求硬上限时，须有可执行的限额机制。
 
-只将允许外发的材料放在独立工作目录，提示词写明问题、可读范围、工具限制和验收标准。服务还会收到运行上下文和续聊历史。不要传凭据、环境转储和未脱敏日志。默认保留文件和图片读取，禁用 Shell、写入、技能、子代理、工作流和后台作业。仅本次明确允许联网时设 `DSH_ALLOW_WEB=1`。不要附加 MCP 或扩大目录权限。
+只将允许外发的材料放在独立工作目录，提示词写明问题、可读范围、工具限制和验收标准。服务还会收到运行上下文和续聊历史。不要传凭据、环境转储和未脱敏日志。脚本按用户要求给全部权限：`danger-full-access + never`，开启 Shell、文件读写与编辑、搜索和联网，可访问工作目录以外的路径。关闭技能发现、子代理、工作流和后台作业（预算按本轮计），不附加 MCP。外发范围和允许的副作用靠提示词与 Packet 限定，事后核对实际写入。
 
 本 skill 只用于让 DeepSeek 作答。验证项目插件、技能或 MCP 能否在 dsh 中使用时，需要 Shell、技能和 MCP，而本脚本会禁用它们。这类任务不用本脚本，按项目安装指南直接运行对应 profile。授权、外发材料和逐请求预算仍按上文执行。
 
 ## 一轮调用
 
-本机 macOS，DSH `0.3.0-rc.2`。版本或故障检查在无 `.env` 的临时目录、空白 HOME 和 DSH_HOME 下查 `/usr/local/bin/dsh --version` 和 `/usr/local/bin/dsh headless --help`，无需发送测试题。
+本机 macOS，DSH `0.3.0-rc.3`。版本或故障检查在无 `.env` 的临时目录、空白 HOME 和 DSH_HOME 下查 `/usr/local/bin/dsh --version`、`/usr/local/bin/dsh headless --help` 和 `/usr/local/bin/dsh headless --dump-default-config`，无需发送测试题。
 
-脚本只让 DSH 继承已导出的 `DEEPSEEK_API_KEY` 用于认证，不加载交互 shell、用户 profile 或凭据文件，不打印密钥。每个主题使用独立私有目录，工作区与记录区分开，均不含 `.env`。保留本次绝对路径，第三个参数用新轮次目录的绝对路径。
+脚本只让 DSH 继承已导出的 `DEEPSEEK_API_KEY` 用于认证，不加载交互 shell、用户 profile 或凭据文件，不打印密钥。子进程继承调用方的 `PATH`，HOME 与 DSH_HOME 指向本主题的状态目录。每个主题使用独立私有目录，工作区与记录区分开，均不含 `.env`。保留本次绝对路径，第三个参数用新轮次目录的绝对路径。
 
 ```bash
 umask 077
@@ -34,7 +34,7 @@ PROMPT
 bash "$runner" "$base/work" "$base/prompt.txt" "$base/runs/first"
 ```
 
-采用 `read-only + never`，默认推理强度为 `high`。脚本只用 `deepseek-official/deepseek-flash`。需要时在本次命令前设置 `DSH_EFFORT`（off、low、high 或 max）和 `DSH_TIMEOUT_SECONDS`（默认 120，正整数，最多六位）。[当前版本实测](references/flags.md) 用于排障或版本复核。
+采用 `danger-full-access + never`，默认推理强度为 `high`。脚本只用 `deepseek-official/deepseek-flash`。需要时在本次命令前设置 `DSH_EFFORT`（off、low、high 或 max）和 `DSH_TIMEOUT_SECONDS`（默认 120，正整数，最多六位）。[当前版本实测](references/flags.md) 用于排障或版本复核。
 
 长任务可用 Bash 的 `run_in_background`，按原 task ID 跟到进程退出。观察超时先对账。
 

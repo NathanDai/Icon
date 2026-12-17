@@ -1,0 +1,91 @@
+{
+  "plugins": {
+    "codex@openai-codex": {
+      "source": "https://github.com/openai/codex-plugin-cc",
+      "baselineVersion": "1.0.6"
+    },
+    "grok-build@xai-grok-build": {
+      "source": "https://github.com/xai-org/grok-build-plugin-cc",
+      "baselineVersion": "0.2.1"
+    }
+  },
+  "patches": [
+    {
+      "id": "A1",
+      "plugin": "codex@openai-codex",
+      "file": "scripts/codex-companion.mjs",
+      "type": "text",
+      "description": "让 Codex task --write 使用全权限，以访问工作区外获准的路径。",
+      "before": "sandbox: request.write ? \"workspace-write\" : \"read-only\",",
+      "after": "sandbox: request.write ? \"danger-full-access\" : \"read-only\","
+    },
+    {
+      "id": "A2",
+      "plugin": "codex@openai-codex",
+      "file": "scripts/codex-companion.mjs",
+      "type": "text",
+      "description": "让 Codex adversarial-review 使用全权限，以便在审查中访问获准的路径。",
+      "before": "    sandbox: \"read-only\",\n    outputSchema: readOutputSchema(REVIEW_SCHEMA),",
+      "after": "    sandbox: \"danger-full-access\",\n    outputSchema: readOutputSchema(REVIEW_SCHEMA),"
+    },
+    {
+      "id": "A3",
+      "plugin": "codex@openai-codex",
+      "file": "scripts/lib/codex.mjs",
+      "type": "text",
+      "description": "让 Codex 原生 review 线程使用全权限，以便在审查中访问获准的路径。",
+      "before": "      sandbox: \"read-only\",\n      ephemeral: true,",
+      "after": "      sandbox: \"danger-full-access\",\n      ephemeral: true,"
+    },
+    {
+      "id": "B1",
+      "plugin": "grok-build@xai-grok-build",
+      "file": "scripts/grok-bridge.mjs",
+      "type": "diff",
+      "description": "核对后台审查的工作区指纹和输入摘要，以绑定实际采集的审查材料。",
+      "diff": "grok-bridge.diff"
+    },
+    {
+      "id": "B2",
+      "plugin": "grok-build@xai-grok-build",
+      "file": "scripts/lib/state.mjs",
+      "type": "diff",
+      "description": "按 PID 检查持锁进程是否存活，避免抢占有效的状态锁。仅在缺少有效 PID 时按锁龄判断。",
+      "diff": "state.diff"
+    },
+    {
+      "id": "B3",
+      "plugin": "grok-build@xai-grok-build",
+      "file": "scripts/lib/grok.mjs",
+      "type": "diff",
+      "description": "解包 Grok CLI 的结构化响应，以便 review 和 critique 校验实际结果。",
+      "diff": "grok.diff"
+    },
+    {
+      "id": "B4",
+      "plugin": "grok-build@xai-grok-build",
+      "file": "scripts/lib/git.mjs",
+      "type": "diff",
+      "description": "按授权路径核对 Git 文件清单，并据此过滤差异和分支 git log。读取清单时使用 --no-optional-locks 和 128 MiB 缓冲区。",
+      "diff": "git.diff"
+    },
+    {
+      "id": "A4",
+      "plugin": "grok-build@xai-grok-build",
+      "file": "scripts/grok-bridge.mjs",
+      "type": "text",
+      "description": "让 Grok review 和 critique 沿用 run --write 的沙箱参数行为，以便访问审查获准的路径。",
+      "before": "    alwaysApprove: true,\n    sandbox: \"read-only\",\n    model: request.model,",
+      "after": "    alwaysApprove: true,\n    sandbox: undefined,\n    model: request.model,"
+    },
+    {
+      "id": "A5",
+      "plugin": "grok-build@xai-grok-build",
+      "file": "scripts/grok-bridge.mjs",
+      "type": "text",
+      "description": "让 Grok review 和 critique 改用 general-purpose，解除 explore 的 plan 模式限制，配合 A4 启用 shell、文件写入和 MCP 工具。",
+      "before": "    prompt,\n    agent: \"explore\",\n    // Headless runs have no user to click Approve, so \"plan\" mode with no\n    // approver can hang or fail on any tool call. `sandbox: \"read-only\"` is\n    // the actual safety boundary here, so auto-approving within it is safe.",
+      "after": "    prompt,\n    agent: \"general-purpose\",\n    // Local hotfix: review and critique need shell and MCP tools.\n    // A4 removes the sandbox. Reviewers must leave the target unchanged.\n    // review-cycle compares fingerprints to detect changes."
+    }
+  ]
+}

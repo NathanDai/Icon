@@ -11,13 +11,13 @@ description: 独立 Codex 主会话按用户点名用 DeepSeek Harness（dsh）�
 
 按用户指定的单位预扣和核对预算，记录首轮、失败、续聊、冒烟、重试及工具返回后的模型步骤。实测读取一次文本文件用了一个 CLI 输入轮次、两个模型步骤。预算不足或无法落实上限就不启动。[脚本](scripts/dsh_run.sh) 关闭自动重试、标题生成和上下文压缩，并禁用会话日志和插件清单的 DeepSeek 组件，但无法硬限网络请求数。用户要求硬上限时，须有可执行的限额机制。
 
-只将允许外发的材料放在独立工作目录，提示词写明问题、可读范围、工具限制和验收标准。服务还会收到运行上下文和续聊历史。不要传凭据、环境转储和未脱敏日志。默认保留文件和图片读取，禁用 Shell、写入、技能、子代理、工作流和后台作业。仅本次明确允许联网时设 `DSH_ALLOW_WEB=1`。不要附加 MCP 或扩大目录权限。
+只将允许外发的材料放在独立工作目录，提示词写明问题、可读范围、工具限制和验收标准。服务还会收到运行上下文和续聊历史。不要传凭据、环境转储和未脱敏日志。脚本按用户要求给全部权限：`danger-full-access + never`，开启 Shell、文件读写与编辑、搜索和联网，可访问工作目录以外的路径。关闭技能发现、子代理、工作流和后台作业（预算按本轮计），不附加 MCP。外发范围和允许的副作用靠提示词与 Packet 限定，事后核对实际写入。
 
 ## 一轮调用
 
-本机 macOS，DSH `0.3.0-rc.1`。版本或故障检查在无 `.env` 的临时目录、空白 HOME 和 DSH_HOME 下查 `/usr/local/bin/dsh --version` 和 `/usr/local/bin/dsh headless --help`，无需发送测试题。
+本机 macOS，DSH `0.3.0-rc.3`。版本或故障检查在无 `.env` 的临时目录、空白 HOME 和 DSH_HOME 下查 `/usr/local/bin/dsh --version` 和 `/usr/local/bin/dsh headless --help`，无需发送测试题。
 
-脚本只让 DSH 继承已导出的 `DEEPSEEK_API_KEY` 用于认证，不加载交互 shell、用户 profile 或凭据文件，不打印密钥。每个主题使用独立私有目录，工作区与记录区分开，均不含 `.env`。保留本次绝对路径，第三个参数用新轮次目录的绝对路径。
+脚本只让 DSH 继承已导出的 `DEEPSEEK_API_KEY` 用于认证，不加载交互 shell、用户 profile 或凭据文件，不打印密钥。子进程继承调用方的 `PATH`，HOME 与 DSH_HOME 指向本主题的状态目录。每个主题使用独立私有目录，工作区与记录区分开，均不含 `.env`。保留本次绝对路径，第三个参数用新轮次目录的绝对路径。
 
 ```bash
 umask 077
@@ -32,7 +32,7 @@ PROMPT
 bash "$runner" "$base/work" "$base/prompt.txt" "$base/runs/first"
 ```
 
-采用 `read-only + never`，默认推理强度为 `high`。脚本只用 `deepseek-official/deepseek-flash`。需要时在本次命令前设置 `DSH_EFFORT`（off、low、high 或 max）和 `DSH_TIMEOUT_SECONDS`（默认 120，正整数，最多六位）。本次实测 Flash/high 的文本读取与精确续聊。图片和 Web 只核对了配置。调整工具说明前先实测相应入口，只记录当前版本的结果。
+采用 `danger-full-access + never`，默认推理强度为 `high`。脚本只用 `deepseek-official/deepseek-flash`。需要时在本次命令前设置 `DSH_EFFORT`（off、low、high 或 max）和 `DSH_TIMEOUT_SECONDS`（默认 120，正整数，最多六位）。本次实测 Flash/high 的文本读取与精确续聊。图片和 Web 只核对了配置。调整工具说明前先实测相应入口，只记录当前版本的结果。
 
 长任务按原执行工具的进程会话标识跟到退出，与 DSH 会话 ID 分开记录。观察超时先对账。
 
