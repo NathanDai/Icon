@@ -10,7 +10,6 @@ import yaml
 
 SKILLS = Path(__file__).resolve().parents[2]
 RUNNERS = [SKILLS / name / 'scripts/dsh_run.sh' for name in ('dsh', 'dsh-codex')]
-pytestmark = pytest.mark.skipif(sys.platform != 'darwin', reason='macOS runner')
 FAKE = r"""#!/bin/bash
 set -eu
 [[ "$1" == headless && "$2" == --patch && -f "$3" ]]
@@ -50,11 +49,14 @@ printf '{"type":"final","sessionId":"%s","reason":{"kind":"completed"},"text":"%
 
 
 def test_standalone_copies_match():
+    # Runs on every platform; only the runner contract below needs macOS.
     assert RUNNERS[0].read_bytes() == RUNNERS[1].read_bytes()
 
 
 @pytest.fixture
 def invoke(tmp_path):
+    if sys.platform != 'darwin':
+        pytest.skip('macOS runner')
     binary = tmp_path / 'fake-dsh'
     binary.write_text(FAKE)
     binary.chmod(0o700)

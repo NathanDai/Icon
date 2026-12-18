@@ -150,6 +150,12 @@ async function issue(ctx, sub, argv) {
     env.RC_GROK_INPUT_PATHS = JSON.stringify(paths);
     env.RC_GROK_FINGERPRINT_SHA256 = content.sha256;
     env.RC_GROK_CONTEXT_SHA256 = evidence.contextSha256;
+    // Definitely not issued: the worker would see an incomplete body. Never conflate with UNKNOWN.
+    if (evidence.completeInlineInput !== true) {
+      emit({...evidence, status: 'NEEDS_SNAPSHOT', error: 'inline-input-incomplete', launched: false});
+      process.exitCode = 3;
+      return;
+    }
   }
   const launch = bridge(ctx, sub, [...args, ...opts.positional], env);
   evidence.launchSha256 = digest(JSON.stringify(launch));

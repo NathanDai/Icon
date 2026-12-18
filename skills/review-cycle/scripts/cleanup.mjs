@@ -75,7 +75,7 @@ async function cleanup(provider, peer, workspace, sessionId) {
   requireThat(path.dirname(stateDir) === path.join(canonical, 'state'), 'state-layout-unknown');
   const indexPath = path.join(stateDir, 'state.json');
   if (!fs.lstatSync(indexPath, {throwIfNoEntry: false})) { log('index-absent', scope); return; }
-  const indexStat = regular(indexPath);
+  regular(indexPath);
   const index = readJson(indexPath);
   requireThat(index.version === 1 && Array.isArray(index.jobs), 'state-format-unknown');
   const candidates = index.jobs.filter(job => job?.sessionId === sessionId);
@@ -102,14 +102,8 @@ async function cleanup(provider, peer, workspace, sessionId) {
     if (!fs.existsSync(progress)) { log('already-clean', fields); continue; }
     const stat = regular(progress);
     requireExclusiveProgress(index.jobs, job, progress, stat);
-    log('remove-progress-start', fields);
-    const latest = regular(indexPath);
-    requireThat(latest.dev === indexStat.dev && latest.ino === indexStat.ino && latest.size === indexStat.size
-      && latest.ctimeMs === indexStat.ctimeMs && latest.mtimeMs === indexStat.mtimeMs, 'index-changed');
-    const current = regular(progress);
-    requireThat(current.dev === stat.dev && current.ino === stat.ino, 'progress-changed');
-    fs.unlinkSync(progress);
-    log('removed-progress', fields);
+    // Record only. SessionEnd shares a short budget and other archives may still reference this log.
+    log('cleanup-candidate-retained', fields);
   }
 }
 

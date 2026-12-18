@@ -106,7 +106,18 @@ def setup(tmp_path):
         (plugin / 'scripts/lib').mkdir(parents=True)
         (plugin / 'scripts' / entry).write_text(BRIDGE)
         (plugin / 'scripts/lib/git.mjs').write_text(
-            "import fs from 'node:fs'; export function collectAuthorizedReviewContext() {return {content:'fixture'}}"
+            "import fs from 'node:fs'; import cp from 'node:child_process';"
+            # Complete inline body built like fingerprint.mjs, so launches are not blocked as NEEDS_SNAPSHOT.
+            "export function collectAuthorizedReviewContext(cwd, target, paths) {"
+            "const g = a => cp.execFileSync('git', a, {cwd}).toString().trim();"
+            "const d = a => g(['diff','--no-textconv','--binary','--no-ext-diff','--submodule=diff',...a,'--',...paths]);"
+            "const sec = (t, x) => '## ' + t + '\\n\\n' + (x || '(none)') + '\\n';"
+            "if (target.mode === 'branch') return {inputMode:'inline-diff', target,"
+            " content:'fixture\\n' + sec('Branch Diff', d([g(['merge-base', target.baseRef, 'HEAD']), g(['rev-parse','HEAD'])]))};"
+            "const files = g(['ls-files','--others','--exclude-standard','-z','--',...paths]).split('\\0').filter(Boolean)"
+            ".map(f => ['### ' + f, '```', fs.readFileSync(cwd + '/' + f, 'utf8').trimEnd(), '```'].join('\\n'));"
+            "return {inputMode:'inline-diff', target, content:'fixture\\n' + [sec('Staged Diff', d(['--cached','HEAD'])),"
+            " sec('Unstaged Diff', d([])), sec('Untracked Files', files.join('\\n\\n'))].join('\\n')};}"
             "export function resolveReviewTarget(cwd,opts) {"
             "if(process.env.FAKE_TARGET_CALLS) fs.appendFileSync(process.env.FAKE_TARGET_CALLS, 'called');"
             "return opts.base ? {mode:'branch',baseRef:opts.base} : {mode:'working-tree'};}")
@@ -453,7 +464,7 @@ def test_worker_archive_survives_later_edits(worker, kind):
         code, output = query()
         assert code == 0 and output['status'] == 'completed', output
         assert query('runs')[1]['status'] == 'completed'
-    for field in ['threadId', 'jobId', 'workspace', 'before', 'after', 'contextSha256']:
+    for field in ['threadId', 'jobId', 'workspace', 'before', 'after', 'contextSha256', 'inputMode']:
         job = json.loads(archive.read_text())
         job['workerInput'] = {**evidence, field:'different'}
         write_json(archive, job)
@@ -465,26 +476,21 @@ def test_worker_archive_survives_later_edits(worker, kind):
 
 
 @pytest.mark.parametrize('what', ['worktree', 'baseline', 'self-collect'])
-def test_unverifiable_worker_inputs(worker, what):
+def test_unverifiable_worker_inputs(worker, what, tmp_path):
     repo, launch, collect, query = worker
     if what == 'self-collect':
         for file in ['two', 'three']:
             (repo / file).write_text(file)
+        assert_not_launched(worker_blocked(repo, tmp_path, '--scope', 'working-tree'), tmp_path)
+        return
     launch('review', *(['--base', 'base'] if what == 'baseline' else ['--scope', 'working-tree']))
     base = repo / '.git/refs/heads/base'
     if what == 'worktree':
         (repo / 'a.txt').write_text('worker revision\n')
     elif what == 'baseline':
         base.write_bytes((base.parent / 'main').read_bytes())
-    if what != 'self-collect':
-        collect(failure='worker-before-fingerprint-mismatch')
-        assert query('runs')[1]['status'] == 'failed'
-        return
-    archive, _ = collect()
-    assert json.loads(archive.read_text())['workerInput']['inputMode'] == 'self-collect'
-    for cmd in ['show', 'runs']:
-        code, output = query(cmd)
-        assert code and output['status'] == 'UNKNOWN' and output['error'] == 'worker-input-unverified', output
+    collect(failure='worker-before-fingerprint-mismatch')
+    assert query('runs')[1]['status'] == 'failed'
 
 
 @pytest.mark.parametrize('change,reason', [
@@ -543,34 +549,94 @@ syncBuiltinESMExports();
     assert query('runs')[1]['status'] == 'failed'
 
 
-def test_worker_binds_untracked_raw_bytes(worker):
+def test_worker_binds_untracked_raw_bytes(worker, tmp_path):
     repo, launch, collect, query = worker
-    binary = repo / 'new.bin'
-    binary.write_bytes(b'a\x00')
+    (repo / 'new.bin').write_bytes(b'a\x00')
+    assert_not_launched(worker_blocked(repo, tmp_path, '--scope', 'working-tree'), tmp_path)
+    text = repo / 'new.txt'
+    (repo / 'new.bin').unlink()
+    text.write_text('a\n')
     launch('review', '--scope', 'working-tree')
-    binary.write_bytes(b'b\x00')
+    text.write_text('b\n')
     collect(failure='worker-before-fingerprint-mismatch')
     assert query('runs')[1]['status'] == 'failed'
 
 
 @pytest.mark.parametrize('omitted', ['first', 'last', None])
-def test_untracked_body_coverage(worker, omitted):
+def test_untracked_body_coverage(worker, omitted, tmp_path):
     repo, launch, collect, query = worker
     (repo / 'a.txt').write_text('base\n')
     body = 'fixture body\n### example\n(skipped: binary file)'
     for name in ['first', 'last']:
         (repo / name).write_text('x' * 25000 if name == omitted else body)
+    if omitted:
+        assert_not_launched(worker_blocked(repo, tmp_path, '--scope', 'working-tree'), tmp_path)
+        return
     launch('review', '--scope', 'working-tree')
     _, prompt = collect()
-    assert body in prompt
-    assert ('(skipped: 25000 bytes exceeds 24576 byte limit)' in prompt) == bool(omitted)
+    assert body in prompt and 'exceeds 24576 byte limit' not in prompt
     for cmd in ['show', 'runs']:
         code, output = query(cmd)
-        if omitted:
-            assert code and output['status'] == 'UNKNOWN' and output['error'] == 'review-body-omitted'
-            assert 'report' not in output
-        else:
-            assert code == 0 and output['status'] == 'completed'
+        assert code == 0 and output['status'] == 'completed'
+
+
+def worker_blocked(repo, tmp_path, *args):
+    """Launch through the real patched collector and return (code, output)."""
+    rc = RC
+    env = dict(HOME=str(tmp_path / 'home'), PATH=os.environ['PATH'], GIT_CONFIG_NOSYSTEM='1',
+               CLAUDE_CONFIG_DIR=str(tmp_path / 'home/.claude'), GROK_CC_SESSION_ID='session-one',
+               RC_TASK_ID='test-review', RC_ATTEMPT='1', RC_EVIDENCE_DIR=str(tmp_path / 'evidence'),
+               CLAUDE_PLUGIN_DATA=str(tmp_path / 'state-root'), GROK_BINARY=str(tmp_path / 'fake-grok'),
+               HANDOFF=str(tmp_path / 'authorized-paths'), PROMPT_CAPTURE=str(tmp_path / 'prompt'),
+               CLI_CALLS=str(tmp_path / 'cli-calls'), FAKE_CALLS=str(tmp_path / 'calls'), FAKE_PROVIDER='grok')
+    proc = subprocess.run(['node', str(rc), 'grok-review', '--path', '.', *args], cwd=repo, env=env,
+                          capture_output=True, text=True)
+    return proc.returncode, json.loads(proc.stdout)
+
+
+def assert_not_launched(result, tmp_path):
+    code, output = result
+    assert code == 3 and output['status'] == 'NEEDS_SNAPSHOT' and output['launched'] is False, output
+    assert output['error'] == 'inline-input-incomplete' and 'jobId' not in output
+    assert not (tmp_path / 'authorized-paths').exists() and not (tmp_path / 'cli-calls').exists()
+    assert not list((tmp_path / 'state-root').glob('state/*/jobs/*.json'))
+    assert not list((tmp_path / 'evidence').glob('*.json')) or all(
+        'jobId' not in json.loads(f.read_text()) for f in (tmp_path / 'evidence').glob('*.json'))
+
+
+def _git_diff_bytes(repo):
+    return len(subprocess.run(['git', 'diff', '--binary', '--no-ext-diff', '--submodule=diff'], cwd=repo,
+                              env=dict(PATH=os.environ['PATH'], GIT_CONFIG_NOSYSTEM='1', HOME=str(repo)),
+                              capture_output=True, check=True).stdout)
+
+
+@pytest.mark.parametrize('case,launches', [
+    ('two-files', True), ('three-files', False),
+    ('untracked-24576', True), ('untracked-24577', False),
+    ('patch-262144', True), ('patch-262145', False),
+])
+def test_incomplete_inline_input_never_launches(worker, tmp_path, case, launches):
+    repo, launch, collect, query = worker
+    if case in ('two-files', 'three-files'):
+        (repo / 'two').write_text('two\n')
+        if case == 'three-files':
+            (repo / 'three').write_text('three\n')
+    elif case.startswith('untracked-'):
+        (repo / 'a.txt').write_text('base\n')
+        (repo / 'big.txt').write_text('x' * (int(case.split('-')[1]) - 1) + '\n')
+    else:
+        target = int(case.split('-')[1])
+        (repo / 'a.txt').write_text('x' * 1000 + '\n')
+        size = 1000 + target - _git_diff_bytes(repo)
+        (repo / 'a.txt').write_text('x' * size + '\n')
+        assert _git_diff_bytes(repo) == target
+    if launches:
+        receipt = launch('review', '--scope', 'working-tree')
+        assert receipt['completeInlineInput'] is True and receipt['jobId']
+        collect()
+        assert query()[1]['status'] == 'completed'
+    else:
+        assert_not_launched(worker_blocked(repo, tmp_path, '--scope', 'working-tree'), tmp_path)
 
 
 @pytest.mark.parametrize('quote_path', ['true', 'false'])
@@ -653,17 +719,14 @@ def test_codex_adv_rejects_lossy_untracked_name(setup):
     assert not (repo.parent / 'calls').exists()
 
 
-def test_whitespace_body_is_not_empty_file(worker):
+def test_whitespace_body_is_not_empty_file(worker, tmp_path):
     repo, launch, collect, query = worker
     (repo / 'blank.txt').write_text(' \t\n')
-    receipt = launch('review', '--scope', 'working-tree')
-    assert not receipt['completeInlineInput']
-    collect()
-    assert query()[1]['error'] == 'review-body-omitted'
+    assert_not_launched(worker_blocked(repo, tmp_path, '--scope', 'working-tree'), tmp_path)
 
 
 @pytest.mark.parametrize('branch', [False, True])
-def test_textconv_cannot_hide_a_patch(worker, setup, branch):
+def test_textconv_cannot_hide_a_patch(worker, setup, branch, tmp_path):
     repo, launch, collect, query = worker
     git = setup[3]
     (repo / '.git/info/attributes').write_text('a.txt diff=fixture\n')
@@ -672,8 +735,4 @@ def test_textconv_cannot_hide_a_patch(worker, setup, branch):
         git('add', '--', 'a.txt')
         fixture_head(git, repo)
     target = ['--base', 'base'] if branch else ['--scope', 'working-tree']
-    receipt = launch('review', *target)
-    assert not receipt['completeInlineInput']
-    _, prompt = collect()
-    assert '+changed once' not in prompt
-    assert query()[1]['error'] == 'review-body-omitted'
+    assert_not_launched(worker_blocked(repo, tmp_path, *target), tmp_path)
