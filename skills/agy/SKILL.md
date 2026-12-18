@@ -16,6 +16,8 @@ description: Claude 通过 Google Antigravity CLI（agy）取得第二意见、�
 
 ## 调用
 
+2026-12-18，Commander 在 AGY 1.6.0 上用 `--print-timeout 5m` 完成一次最小文本冒烟，退出码 0，`status` 为 `SUCCESS`，回答“正常”。精确续聊、结构化输出、流式多轮、`/usage` 等内建查询、出图、工具调用和联网均未在 AGY 1.6.0 验证，使用时核对实际回执。详见[参数与验收说明](references/flags.md)。
+
 给出自包含的目标、已知事实、必要路径、材料、授权、验收标准和回传要求。区分数据与指令，不带凭据、整段聊天或无关日志。Packet 另有格式时从其要求，否则回传 TASK_ID、ATTEMPT、MODEL、CONVERSATION_ID、STATUS、SUMMARY、FINDINGS、FILES_CHANGED（只读用 RELEVANT_FILES）、TESTS、RISKS、NEXT_ACTION，关键证据附 file:line。
 
 每轮在获准的私有目录准备非空 `prompt.txt`，`run` 指向该目录的绝对路径。使用新的输出文件。以下为普通任务示例，保留退出码和两路输出。大范围审查、探索或写作可设 60m，长任务用 Bash 后台执行并保留 task ID。按原进程追踪至退出。
@@ -33,7 +35,7 @@ agy --dangerously-skip-permissions --disable-slash-commands --model "Gemini 4 Ca
 - **续聊** 只在本次 Claude 对话中记录「主题 → 本轮 JSON 的 conversation_id」。同主题补充变化和失效事实，在命令中加 `--conversation "$sid"`，核对返回 ID 和业务结果。新主题开新会话。旧模型改用新 Carbon 会话并提供获准摘要。ID 缺失记 UNKNOWN，不使用 `-c`、`--continue` 或最近缓存。用户要求接续而目标不明时才澄清。
 - **独立审查** 使用全新会话，仅给获准的代码、差异、需求和验收标准，排除作者推理与自评。报告正确性和需求偏差，逐项复现或查证后裁决。
 - **文稿** 写明受众、用途、来源及目标格式。优先让 AGY 交草稿，由 Claude 核对事实、参数、绝对断言、引用及链接后交付。直接写入仓库或笔记库须已获准。Obsidian 沿用目标库的 frontmatter、链接与相邻笔记惯例。
-- **图像** 任务需要出图时使用（常设边，计入上述内部请求上限），Packet 按下方授权段写明。写明画面、尺寸、风格、文字和绝对输出路径，核对文件确为本轮产物、格式和实际内容，验收以文件为准，不解析回复文本。修改同一张图时复用精确会话并核对剩余预算。Carbon 出图已实测可用（见[结果验收](references/flags.md#结果验收)）。授权段缺项时不派发。
+- **图像** 任务需要出图时使用（常设边，计入上述内部请求上限），Packet 按下方授权段写明。写明画面、尺寸、风格、文字和绝对输出路径，核对文件确为本轮产物、格式和实际内容，验收以文件为准，不解析回复文本。修改同一张图时复用精确会话并核对剩余预算。Carbon 出图未在 AGY 1.6.0 验证（见[结果验收](references/flags.md#结果验收)）。授权段缺项时不派发。
 
 ```text
 内部调用授权来源及任务：AGY → 内置 image-generator，仅限指定图片

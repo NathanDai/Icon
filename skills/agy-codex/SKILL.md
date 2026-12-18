@@ -16,6 +16,8 @@ description: Codex 使用 AGY（Google Antigravity CLI）处理给定材料的�
 
 ## 普通调用
 
+2026-12-18，Commander 在 AGY 1.6.0 上按下方参数完成一次最小文本冒烟，返回“正常”。精确续聊、结构化输出、流式多轮、`/usage` 等内建查询、出图、工具调用和联网均未在 AGY 1.6.0 验证，使用时核对实际回执。详见[当前版本验证与验收说明](references/validation.md)。
+
 每轮在已授权的私有目录准备 `prompt.txt`，用 `run` 指定其绝对路径。提示词只含必要片段、目标、已知事实、绝对路径、授权边界、验收标准和返回要求。不要转发整段聊天、凭据或无关日志。只分析时明确禁止增删改项目文件、写库、SSH 写入、对象存储写入、通知等操作，限定只读命令。文字工作限定草稿路径。禁止未获准的子代理、workflow、swarm，纯文本冒烟禁用工具。
 
 ```bash
@@ -35,13 +37,13 @@ agy --dangerously-skip-permissions --disable-slash-commands --model "Gemini 4 Ca
 
 ## 诊断和专项能力
 
-用 `agy --version` 确认本机版本，`agy --help` 核对参数。认证访问获准时 `agy models` 只验证可见名称，无法证明有额度或调用成功。遇登录等待或认证失败时停止查询，网络错误不能推断额度。只在用户要求实测且预算允许时发模型探针。
+用 `agy --version` 确认本机版本，`agy --help` 核对参数。1.6.0 的 `-v` 需要参数，不能单独查版本。认证访问获准时 `agy models` 只验证可见名称，无法证明有额度或调用成功。遇登录等待或认证失败时停止查询，网络错误不能推断额度。只在用户要求实测且预算允许时发模型探针。
 
 ```bash
 agy --dangerously-skip-permissions --print-timeout 1m --output-format json -p '/quota'
 agy --dangerously-skip-permissions --print-timeout 1m --output-format json -p '/credits'
 ```
 
-`/usage` 与 `/quota` 均返回 `command.name == "usage"`。按 `command.data.groups[].buckets[]` 的 `window` 分开报告各池的周和 5 小时额度。`remaining_fraction` 乘 100 得百分比。仅当返回 `reset_time` 时换算到用户时区，缺失时注明未提供。所有适用窗口均有余量才可用。积分另看 `command.data.remaining_credits`。内建查询单独运行，不混入任务，不加 `--disable-slash-commands`。实测为零模型轮次，无续聊 ID。
+内建查询单独运行，不混入任务，不加 `--disable-slash-commands`。内建查询未在 AGY 1.6.0 验证，使用时核对实际回执中的 `num_turns`、用量和会话 ID。查询 `/usage` 或 `/quota` 时，先核对 `command.name` 是否为 `usage`。若有 `command.data.groups[].buckets[]`，按 `window` 分开报告各池的周和 5 小时额度。`remaining_fraction` 乘 100 得百分比。仅当返回 `reset_time` 时换算到用户时区，缺失时注明未提供。所有适用窗口均有余量才可用。积分另看 `command.data.remaining_credits`。
 
-结构化输出、流式输入和内建查询字段见[当前版本实测](references/validation.md)。内部调用默认关闭，例外须用户明确授权具体功能、目的地及调用上限，受派还须列入 Packet。无法约束内部模型和预算时不启动。
+内部调用默认关闭，例外须用户明确授权具体功能、目的地及调用上限，受派还须列入 Packet。无法约束内部模型和预算时不启动。

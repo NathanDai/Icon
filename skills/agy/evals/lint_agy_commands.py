@@ -38,8 +38,9 @@ CLI = "agy"
 # Known agy subcommand words, used to peel a subcommand chain out of a
 # command's tokens.
 SUBCOMMANDS = {
-    "agent", "agents", "changelog", "help", "install", "mcp", "mic-serve",
-    "models", "plugin", "plugins", "remote-control", "update",
+    "acp", "agent", "agents", "agentview", "changelog", "conversations",
+    "help", "install", "login", "logout", "mcp", "mic-serve", "models",
+    "plugin", "plugins", "remote-control", "server", "update", "usage",
 }
 
 # Flags that consume the following token as their value (so a value like a model
@@ -47,21 +48,19 @@ SUBCOMMANDS = {
 VALUE_FLAGS = {
     "-p", "--print", "--prompt",
     "-i", "--prompt-interactive",
-    "--model", "--conversation",
+    "--model", "--conversation", "-r", "--resume",
     "--add-dir", "--print-timeout", "--log-file",
     "--output-format", "--input-format", "--json-schema",
-    "--mode", "--effort", "--project", "--agent",
+    "--mode", "--effort", "--project", "--agent", "--hub-port", "--settings",
 }
 
-# Flags every command accepts; never treat these as drift. (`--version` works
-# even though it isn't printed in the top-level help.)
-ALWAYS_OK = {"-h", "--help", "-v", "--version"}
+# The top-level help omits these. In 1.6.0, -v requires a value.
+ALWAYS_OK = {"-h", "--help", "--version"}
 
 SPLIT_OPERATORS = re.compile(r"\|\||&&|[|;]")  # pipe / and / semicolon / or
 
-# Markers that identify real help output (agy: "Usage of agy:" + "Available
-# subcommands:"). Used to tell a valid subcommand path from an error.
-HELP_MARKERS = ("Usage", "subcommand")
+# "agy help update" exits 2 with usage. "unknown subcommand" is an error.
+HELP_MARKERS = ("Usage of ", "Usage:")
 
 
 def parse_help_flags(help_text: str) -> set[str]:
@@ -88,8 +87,13 @@ def get_help_flags(chain: tuple[str, ...], cache: dict) -> set[str] | None:
     if chain in cache:
         return cache[chain]
     try:
+        # "agy help" already selects help. Appending --help looks up a command
+        # literally named "--help". Use the help dispatcher for subcommands.
+        argv = [CLI, "--help"]
+        if chain:
+            argv = [CLI, *chain] if chain[0] == "help" else [CLI, "help", *chain]
         proc = subprocess.run(
-            [CLI, *chain, "--help"],
+            argv,
             capture_output=True, text=True, timeout=30,
         )
     except Exception:

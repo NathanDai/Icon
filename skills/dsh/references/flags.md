@@ -1,22 +1,32 @@
-# DeepSeek Harness 0.3.0-rc.3 实测
+# DeepSeek Harness 0.3.0-rc.4 参数与默认配置核对
 
-macOS，`/usr/local/bin/dsh headless`，`deepseek-official/deepseek-flash`，`high`。模型输入通过 stdin 传递。
+2026-12-18 在本机 macOS 的无 `.env` 临时目录核对 `/usr/local/bin/dsh --version`、`headless --help` 和 `headless --dump-default-config`。这三条命令各用空白 HOME 和 DSH_HOME。
 
-## 实测结果
+同日，Commander 通过 `dsh_run.sh` 发送“不调用工具，只回复两个字：正常”。最小文本冒烟成功，退出码 0，`answer.txt` 为“正常”，`result.json` 中 `steps` 为 1。`events.jsonl` 末事件为 `type == "final"`、`reason.kind == "completed"`，已生成 `session-id`。
 
-- **离线核对**：在临时目录、空白 HOME 和 DSH_HOME 下核对。顶层 `dsh` 必须带 profile（位置参数 `headless` 或 `--profile headless`）；默认配置用 `dsh headless --dump-default-config` 导出。`headless --help` 有 `--permission-mode`、`--approval-policy`、`--json`、`--session-id`，顶层有 `--patch`。脚本 patch 涉及的组件 ID 在默认配置中均存在。默认配置不含 MCP 服务器，`tool-plugin-manager` 默认禁用。
-- **会话日志与插件清单**：为将外发限于模型作答所需，脚本禁用 `session-log-deepseek` 和 `plugin-package-inventory-deepseek`，避免潜在的额外上报。这些组件的实际上报行为未实测。
-- **真实首轮**：脚本从独立工作区调用一次 `read`，读取仅含随机码的文本文件。退出码 0，`tool_result.status == "completed"`，两对 `step_start` 与 `step_end`，末事件 `final.reason.kind == "completed"`，答案与随机码逐字一致。
-- **续聊**：用首轮 `session-id` 和新输出目录续聊，要求不读文件回忆上一轮的码。退出码 0，会话 ID 不变，一对步骤，无工具调用，答案正确。
-- **全部权限**：`danger-full-access + never` 下用 Shell 把随机码写到工作目录外的路径，并 `curl https://example.com`。两次 Shell 调用均 `completed`，文件内容正确，curl 返回 200，三个模型步骤。`--dump-config` 合成结果中 `tool-fs` 的读写、编辑和补丁均为开启，`tool-bash` 在 macOS 启用，`tool-web` 未被禁用。
-- **缺少认证**：未导出 `DEEPSEEK_API_KEY` 时脚本在发送前返回 78。
-- **未实测**：图片读取、Web 搜索工具、其他推理强度、退出码 65 和 124。
+精确续聊、文件和图片读取、跨目录写入、工具调用、联网及配置合成均未在 DSH 0.3.0-rc.4 验证，使用时核对实际回执。
 
-一轮输入可以产生多个模型步骤。按用户给出的预算单位预扣并记录实际轮次与步骤，不能用 `result.json` 的 `steps` 证明底层网络请求总数。
+## 入口与参数
 
-## 配置与验收
+- `dsh headless` 等价于 `dsh --profile headless`。本机安装包的顶层解析器支持 `--patch <path>`，脚本将它放在 `headless` 之后、`--permission-mode` 之前。`--dump-default-config` 只导出默认层，不接受 `--patch`。本次未运行 `--dump-config` 合成配置。
+- headless 帮助说明 `-` 从 stdin 读取任务，`--json` 向 stdout 逐行输出 JSON 事件。`--session-id <id>` 恢复持久会话，未知 ID 报错。
+- `--permission-mode` 在首轮和续聊均生效，随后应用 `--approval-policy`（`ask` 或 `never`）。`--add-dir` 用于 `workspace-write` 下额外的绝对目录，脚本未使用。
 
-- 使用 `--permission-mode danger-full-access --approval-policy never --json -`。脚本分别保存事件、stderr 和退出码。首事件核对 `sessionId` 与物理 `cwd`，末事件核对终态、ID 和非空 `text`。有工具调用时另核对 `tool_result.status`，不要仅凭最终文本判定工具成功。
-- 脚本 patch 开启文件读写、编辑、补丁、图片读取、Shell、搜索和 Web，关闭子代理、工作流、技能发现、后台作业、自动重试、标题和压缩。除禁用 `tool-jobs` 外，还将 `tool-bash.config.enableRunInBackground` 设为 `false`，禁止显式后台执行和超时转后台。子进程继承调用方 `PATH`，不继承其他环境变量。核对合成配置时只检查必要字段，不回显完整配置。
-- 私有目录冲突、模型或会话错配时脚本不发送。
-- 更改用法时先实测对应入口，区分配置合成、离线夹具和真实模型响应，只记录当前版本的结果。
+## 默认配置与脚本覆盖
+
+默认配置中可找到脚本补丁涉及的全部 21 个组件 ID。对导出中省略的字段，另核对了本机安装包的组件声明。
+
+| 项目 | rc.4 默认值与脚本行为 |
+| --- | --- |
+| 权限 | 空环境默认 `workspace-write + ask`。脚本显式传 `--permission-mode danger-full-access --approval-policy never`。 |
+| `agent-default-model` | 默认 `provider: deepseek-official`、`model: deepseek-flash`。导出未指定 `reasoningEffort`，脚本默认传 `high`，可选 `off`、`low`、`high`、`max`。 |
+| `tool-fs` | `read`、`readImage`、`write`、`edit` 默认开启，`applyPatch` 未指定时跟随 `edit`。脚本将五项均设为 `true`。 |
+| `tool-bash` | macOS 默认启用。脚本禁用 `tool-jobs`，将 `enableRunInBackground` 从默认 `true` 设为 `false`，关闭显式后台执行和超时转后台。 |
+| 搜索与插件 | 脚本沿用 `tool-fs-search`、`tool-web` 的默认配置。默认层有 `mcp-resources`，未列 MCP 服务器，`tool-plugin-manager` 默认禁用。 |
+| 其他组件 | 脚本禁用子代理、工作流、技能发现、`llm-retry`、标题生成、压缩和遥测相关组件，包括 `session-log-deepseek` 和 `plugin-package-inventory-deepseek`。未验证实际网络行为。 |
+
+## 验收
+
+- 脚本分别保存事件、stderr 和退出码。首事件核对 `sessionId` 与物理 `cwd`，按顺序核对成对的 `step_start` 和 `step_end`。末事件须为 `final`、`reason.kind == "completed"`、ID 一致且 `text` 非空。有工具调用时另核对 `tool_result.status`。
+- 一轮输入可以产生多个模型步骤。按用户给出的预算单位预扣并记录实际轮次与步骤，不能用 `result.json` 的 `steps` 证明底层网络请求总数。
+- 私有目录冲突、模型或会话错配时脚本不发送。缺少已导出的 `DEEPSEEK_API_KEY` 时返回 78。区分离线夹具与真实模型响应，核对配置时只检查必要字段，不回显完整配置。
