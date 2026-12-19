@@ -21,7 +21,7 @@ conda run -n py312 python evals/lint_agy_commands.py --skill ../agy-codex --verb
 set -eu
 umask 077
 test -d "${run:?}"
-model="Gemini 4 Carbon (High)"
+model="gemini-4-neon-high"
 code="A-$(uuidgen | cut -c1-10)"
 prompt="这是输出测试。禁止使用任何工具、子代理、技能、文件和网络。请记住并只原样回复这个校验码，不加引号或说明：$code"
 agy --dangerously-skip-permissions --disable-slash-commands --model "$model" --output-format json --print-timeout 5m -p "$prompt" > "$run/text1.json" 2> "$run/text1.err"

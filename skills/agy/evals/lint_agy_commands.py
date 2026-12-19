@@ -54,7 +54,7 @@ VALUE_FLAGS = {
     "--mode", "--effort", "--project", "--agent", "--hub-port", "--settings",
 }
 
-# The top-level help omits these. In 1.6.0, -v requires a value.
+# The top-level help omits these. In 1.6.1, -v requires a value.
 ALWAYS_OK = {"-h", "--help", "--version"}
 
 SPLIT_OPERATORS = re.compile(r"\|\||&&|[|;]")  # pipe / and / semicolon / or
