@@ -1,8 +1,8 @@
-# AGY 1.6.1 参数核对
+# AGY 1.6.2 参数核对
 
-2026-12-19，Commander 在本机 macOS 核对版本、`agy --help` 和子命令。在空目录按[普通调用](../SKILL.md#调用)传 `--model gemini-4-neon-high --output-format json --print-timeout 20m` 完成写作和审查，两次真实调用均退出 0，`status` 为 `SUCCESS`。
+2026-12-22 在 AGY 1.6.2 实测通过：普通文本调用、按 ID 精确续聊、`--json-schema` 结构化输出、`stream-json` 多轮、读取网页、内置出图，以及 `/usage`、`/quota`、`/credits`、`/model`、`/effort`、`/help`。改图、指定出图尺寸、写入隔离、强制超时和额度耗尽未在 1.6.2 验证。[普通调用](../SKILL.md#调用)中的参数均在 `agy --help` 列出。
 
-出图由 AGY 内置出图工具（Nano Banana）完成，与所选推理模型无关。精确续聊、内置出图工具、工具调用和联网均未在 AGY 1.6.1 验证，使用时核对实际回执。
+出图由 AGY 内置出图工具（Nano Banana）完成，与所选推理模型无关。读网页时只采信能对上原页面的内容。
 
 - 查版本用 `--version`。`-v` 单独使用会报缺少参数，退出 2。`agy models` 每行以制表符分隔 ID 和显示名，已实测确认。默认只路由到 `Gemini Neon (High)`，传 `--model gemini-4-neon-high`，省略 `--effort`。Antigravity 内 Neon 上下文上限为 512K tokens，提交大份材料时按 512K 控制总量（本机未用 `/context` 实测）。
 - `Gemini Carbon (High)` 仅在用户点名或 Packet 明确写明需要最深推理时可选（`--model gemini-4-carbon-high`），日常不派。额度消耗约为 Neon 的 10 倍、耗时 2.5–3 倍，2026-12-19 写作/审查对比未见质量优势。
@@ -17,9 +17,11 @@
 
 ## 结果验收
 
-同一道中文事故复盘写作题（800–1000 字，禁止编造）和同一份含 4 个已知缺陷的 Python diff，三个模型均用 High 档，每题各跑 1 次。六次均退出 0，`status` 为 `SUCCESS`。写作均无编造，Neon 和 Carbon 均守字数，Neon 可读性最好，但漏写一次版本号。审查均命中 4/4，定级正确，无误报。写作/审查耗时分别为 Neon 294/59 秒、Carbon 762/178 秒、Helium 62/23 秒。额度按 `Gemini Models` 池的 `/usage` 差值估算，读数有延迟和噪声。
+模型对比参考（High 档，每题各 1 次，写作/审查耗时）：Neon 294/59 秒、Carbon 762/178 秒、Helium 62/23 秒。Neon 写作可读性最好，但漏写过一次版本号，交付前核对版本号等细节。
 
-三次最小文本冒烟分别传入 Carbon 显示名、Carbon ID 和 `Gemini Helium (High)`，均用 `--print-timeout 5m`，提示词为“只回复两个字：正常”。三次均退出 0，stderr 为空，`status` 为 `SUCCESS`，`response` 为“正常”，`num_turns` 为 1，`conversation_id` 非空，`finished_reason` 和 `denied_actions` 均为 `null`。
+内置出图在 1.6.2 实测 1 次：首次返回 HTTP 503（无容量），重试成功，共约 3 分钟，输出 1024×1024 JPEG。
+
+成功时退出 0，stderr 为空，`status` 为 `SUCCESS`，`conversation_id` 非空，`finished_reason` 和 `denied_actions` 均为 `null`，首轮 `num_turns` 为 1，续聊后为 2 且 ID 不变。使用 `--json-schema` 时结果在顶层 `structured_output`，`response` 是同一对象的 JSON 字符串。`stream-json` 每轮输出一个 `event == "result"`，从 `.result` 读取字段。
 
 模型名无效时退出 1，`status` 为 `ERROR`，`finished_reason` 为 `error`，按失败处理并核对顶层 `error` 字段。实测 `error` 提示 `invalid model selection` 并列出可用模型，stderr 也打印错误，`num_turns` 为 0，`conversation_id` 为空，token 用量为 0。以下为各场景的验收要求。
 
@@ -37,10 +39,10 @@
 agy --dangerously-skip-permissions --print-timeout 1m --output-format json -p '/usage'
 ```
 
-`/usage` 实测退出 0，`status` 为 `SUCCESS`，`num_turns` 为 0，`command.name` 为 `usage`。`command.data.groups` 有 `Gemini Models` 和 `Claude and GPT models` 两组，每组 `buckets` 含两个窗口（`window` 为 `weekly`、`5h`），均有 `remaining_fraction`。本次 Gemini 组有 `reset_time`，Claude/GPT 组满额时为 `null`。按池和 `window` 报告，`remaining_fraction` 乘 100 得百分比。`reset_time` 缺失或为 `null` 时不推算恢复时间。
+`/usage` 退出 0，`status` 为 `SUCCESS`，`num_turns` 为 0，`command.name` 为 `usage`。`command.data.groups` 有 `Gemini Models` 和 `Claude and GPT models` 两组，每组 `buckets` 含两个窗口（`window` 为 `weekly`、`5h`），均有 `remaining_fraction`。Gemini 组有 `reset_time`，Claude/GPT 组满额时为 `null`。按池和 `window` 报告，`remaining_fraction` 乘 100 得百分比。`reset_time` 缺失或为 `null` 时不推算恢复时间。`/quota` 返回同一结构，`command.name` 也是 `usage`。`/credits` 的积分在 `command.data.remaining_credits`。
 
 [Antigravity 官方文档](https://antigravity.google/docs/models/)确认 Pro 计划中 Carbon 计入共享 Gemini 额度。本机 `/usage` 差值显示 Neon 同属 `Gemini Models` 池。Carbon 不作 Neon 的额度回落。
 
 ## 未实测
 
-`--json-schema` 结构化输出、`stream-json` 多轮输入、`/quota`、`/credits`、`/model`、`/effort`、`/help` 等其他内建查询，以及 Neon、Carbon 和 Helium 的 High 档以外的模型或档位、写入隔离、强制超时和额度耗尽均未在 AGY 1.6.1 验证。使用前先验证目标行为，使用时核对实际回执。只记录当前版本的结果，区分参数核对与实际调用。
+改图、指定出图尺寸、swarm、workflow、写入隔离、强制超时、额度耗尽，以及 Neon High 以外的模型或档位均未在 AGY 1.6.2 验证。使用前先验证目标行为，使用时核对实际回执。只记录当前版本的结果，区分参数核对与实际调用。

@@ -17,7 +17,7 @@ description: Codex 使用 AGY（Google Antigravity CLI）处理给定材料的�
 
 ## 普通调用
 
-2026-12-19，Commander 在 AGY 1.6.1 上用 `gemini-4-neon-high` 完成写作和审查各一次，两次真实调用均退出 0，`status` 为 `SUCCESS`。另用 `--print-timeout 5m` 分别传入 Carbon 显示名、Carbon ID 和 `Gemini Helium (High)`，三次最小文本冒烟均退出 0，`status` 为 `SUCCESS`，回答“正常”。Helium 不参与路由或回落。`/usage` 已验证。精确续聊、结构化输出、流式多轮、`/quota`、`/credits` 等其他内建查询、内置出图工具、工具调用和联网均未验证，使用时核对实际回执。详见[当前版本验证与验收说明](references/validation.md)。
+2026-12-22 在 AGY 1.6.2 实测通过：普通文本调用、按 ID 精确续聊、`--json-schema` 结构化输出、`stream-json` 多轮、读取网页、内置出图，以及 `/usage`、`/quota`、`/credits`、`/model`、`/effort`、`/help`。改图、指定出图尺寸、写入隔离、强制超时和额度耗尽未在 1.6.2 验证。详见[当前版本验证与验收说明](references/validation.md)。
 
 每轮在已授权的私有目录准备 `prompt.txt`，用 `run` 指定其绝对路径。提示词只含必要片段、目标、已知事实、绝对路径、授权边界、验收标准和返回要求。Antigravity 内 Neon 上下文上限为 512K tokens，提交大份材料时按 512K 控制总量（本机未用 `/context` 实测）。不要转发整段聊天、凭据或无关日志。只分析时明确禁止增删改项目文件、写库、SSH 写入、对象存储写入、通知等操作，限定只读命令。文字工作限定草稿路径。禁止未获准的子代理、workflow、swarm，纯文本冒烟禁用工具。
 
@@ -38,13 +38,13 @@ agy --dangerously-skip-permissions --disable-slash-commands --model gemini-4-neo
 
 ## 诊断和专项能力
 
-用 `agy --version` 确认本机版本，`agy --help` 核对参数。1.6.1 的 `-v` 单独使用会因缺少参数退出 2。认证访问获准时 `agy models` 列出可见模型的 ID 和显示名，以制表符分隔，无法证明有额度或调用成功。遇登录等待或认证失败时停止查询，网络错误不能推断额度。只在用户要求实测且预算允许时发模型探针。
+用 `agy --version` 确认本机版本，`agy --help` 核对参数。1.6.2 的 `-v` 单独使用会因缺少参数退出 2。认证访问获准时 `agy models` 列出可见模型的 ID 和显示名，以制表符分隔，无法证明有额度或调用成功。遇登录等待或认证失败时停止查询，网络错误不能推断额度。只在用户要求实测且预算允许时发模型探针。
 
 ```bash
 agy --dangerously-skip-permissions --print-timeout 1m --output-format json -p '/quota'
 agy --dangerously-skip-permissions --print-timeout 1m --output-format json -p '/credits'
 ```
 
-内建查询单独运行，不混入任务，不加 `--disable-slash-commands`。`/usage` 实测退出 0，`status` 为 `SUCCESS`，`num_turns` 为 0，`command.name` 为 `usage`。`command.data.groups` 有 `Gemini Models` 和 `Claude and GPT models` 两组，每组 `buckets` 含两个窗口（`window` 为 `weekly`、`5h`），均有 `remaining_fraction`。本次 Gemini 组有 `reset_time`，Claude/GPT 组满额时为 `null`。`/quota`、`/credits` 等其他内建查询未验证，使用时核对实际回执中的 `num_turns`、用量和会话 ID。查 `/usage` 或 `/quota` 时，若 `command.name` 为 `usage` 且有 `command.data.groups[].buckets[]`，按 `window` 分开报告各池的周和 5 小时额度。`remaining_fraction` 乘 100 得百分比。仅当 `reset_time` 非空时换算到用户时区，缺失或为 `null` 时注明未提供。所有适用窗口均有余量才可用。积分另看 `command.data.remaining_credits`。
+内建查询单独运行，不混入任务，不加 `--disable-slash-commands`。`/usage` 实测退出 0，`status` 为 `SUCCESS`，`num_turns` 为 0，`command.name` 为 `usage`。`command.data.groups` 有 `Gemini Models` 和 `Claude and GPT models` 两组，每组 `buckets` 含两个窗口（`window` 为 `weekly`、`5h`），均有 `remaining_fraction`。本次 Gemini 组有 `reset_time`，Claude/GPT 组满额时为 `null`。`/quota` 返回同一结构。其他内建查询也为 `num_turns` 0。查 `/usage` 或 `/quota` 时，若 `command.name` 为 `usage` 且有 `command.data.groups[].buckets[]`，按 `window` 分开报告各池的周和 5 小时额度。`remaining_fraction` 乘 100 得百分比。仅当 `reset_time` 非空时换算到用户时区，缺失或为 `null` 时注明未提供。所有适用窗口均有余量才可用。积分另看 `command.data.remaining_credits`。
 
-内部调用默认关闭，例外须用户明确授权具体功能、目的地及调用上限，受派还须列入 Packet。无法约束内部模型和预算时不启动。出图由 AGY 内置出图工具（Nano Banana）完成，与所选推理模型无关。内置出图工具在 AGY 1.6.1 未验证。
+内部调用默认关闭，例外须用户明确授权具体功能、目的地及调用上限，受派还须列入 Packet。无法约束内部模型和预算时不启动。出图由 AGY 内置出图工具（Nano Banana）完成，与所选推理模型无关。内置出图已在 AGY 1.6.2 实测成功，输出 JPEG，首次可能返回 HTTP 503。改图和指定尺寸未验证。

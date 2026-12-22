@@ -1,10 +1,10 @@
-# AGY 1.6.1 参数核对与调用验证
+# AGY 1.6.2 参数核对与调用验证
 
-2026-12-19 在本机 macOS 用 `/opt/homebrew/bin/agy --version` 确认版本，通过帮助核对本技能所用参数的名称和默认值。`-v` 单独使用会因缺少参数退出 2。帮助列出 `acp`、`agentview`、`conversations`、`login`、`logout`、`server` 和 `usage` 子命令。`agy models` 每行以制表符分隔 ID 和显示名，已实测确认。
+2026-12-22 在本机 macOS 用 `/opt/homebrew/bin/agy --version` 确认版本，通过帮助核对本技能所用参数的名称和默认值。`-v` 单独使用会因缺少参数退出 2。帮助列出 `acp`、`agentview`、`conversations`、`login`、`logout`、`server` 和 `usage` 子命令。`agy models` 每行以制表符分隔 ID 和显示名。
 
-Commander 在空目录按[普通调用](../SKILL.md#普通调用)传 `--model gemini-4-neon-high --output-format json --print-timeout 20m` 完成写作和审查，两次真实调用均退出 0，`status` 为 `SUCCESS`。
+2026-12-22 在 AGY 1.6.2 实测通过：普通文本调用、按 ID 精确续聊、`--json-schema` 结构化输出、`stream-json` 多轮、读取网页、内置出图，以及 `/usage`、`/quota`、`/credits`、`/model`、`/effort`、`/help`。改图、指定出图尺寸、写入隔离、强制超时和额度耗尽未在 1.6.2 验证。
 
-同一道中文事故复盘写作题（800–1000 字，禁止编造）和同一份含 4 个已知缺陷的 Python diff，三个模型均用 High 档，每题各跑 1 次。六次均退出 0，`status` 为 `SUCCESS`。
+模型对比参考：同一道中文事故复盘写作题（800–1000 字，禁止编造）和同一份含 4 个已知缺陷的 Python diff，三个模型均用 High 档，每题各跑 1 次。
 
 | 模型 | 写作（耗时、思考 token） | 审查（耗时、额外有效发现） | 写作额度下降（5h / 周） | 审查额度下降（5h / 周） |
 | --- | --- | --- | --- | --- |
@@ -14,7 +14,7 @@ Commander 在空目录按[普通调用](../SKILL.md#普通调用)传 `--model ge
 
 写作均无编造，Neon 和 Carbon 均守字数，Neon 可读性最好，但漏写一次版本号。审查均命中 4/4，定级正确，无误报。Helium 约 1480 字符，超出要求。表中额度单位为百分点。额度按 `Gemini Models` 池的 `/usage` 差值估算，读数有延迟和噪声。
 
-三次最小文本冒烟分别传入 Carbon 显示名、Carbon ID 和 `Gemini Helium (High)`，均用 `--print-timeout 5m`，提示词为“只回复两个字：正常”。三次均退出 0，stderr 为空，`status` 为 `SUCCESS`，`response` 为“正常”，`num_turns` 为 1，`conversation_id` 非空，`finished_reason` 和 `denied_actions` 均为 `null`。
+成功时退出 0，stderr 为空，`status` 为 `SUCCESS`，`conversation_id` 非空，`finished_reason` 和 `denied_actions` 均为 `null`，首轮 `num_turns` 为 1。
 
 模型名无效时退出 1，`status` 为 `ERROR`，`finished_reason` 为 `error`，按失败处理并核对顶层 `error` 字段。实测 `error` 提示 `invalid model selection` 并列出可用模型，stderr 也打印错误，`num_turns` 为 0，`conversation_id` 为空，token 用量为 0。
 
@@ -24,7 +24,7 @@ Commander 在空目录按[普通调用](../SKILL.md#普通调用)传 `--model ge
 
 ## 操作与验收说明
 
-出图由 AGY 内置出图工具（Nano Banana）完成，与所选推理模型无关。精确续聊、结构化输出、流式多轮、`/quota`、`/credits` 等其他内建查询、内置出图工具、工具调用和联网均未在 AGY 1.6.1 验证。以下是操作和验收方法，使用时核对实际回执。
+出图由 AGY 内置出图工具（Nano Banana）完成，与所选推理模型无关。以下是操作和验收方法。续聊、结构化输出、流式多轮和表中内建查询均已在 AGY 1.6.2 按此验证通过。
 
 ### 文本、续聊与结构化输出
 
@@ -48,7 +48,7 @@ agy --dangerously-skip-permissions --disable-slash-commands --model gemini-4-neo
 
 单独使用 `agy --dangerously-skip-permissions --print-timeout 1m --output-format json -p '/usage'`，按需替换最后一个参数。核对退出码、`status`、`num_turns`、`usage` 和 `conversation_id`。按实际返回的字段读取，缺失的用量不能按零计。
 
-`/usage` 实测退出 0，`status` 为 `SUCCESS`，`num_turns` 为 0，`command.name` 为 `usage`。`command.data.groups` 有 `Gemini Models` 和 `Claude and GPT models` 两组，每组 `buckets` 含两个窗口（`window` 为 `weekly`、`5h`），均有 `remaining_fraction`。本次 Gemini 组有 `reset_time`，Claude/GPT 组满额时为 `null`。
+`/usage` 在 1.6.2 实测退出 0，`status` 为 `SUCCESS`，`num_turns` 为 0，`command.name` 为 `usage`。`command.data.groups` 有 `Gemini Models` 和 `Claude and GPT models` 两组，每组 `buckets` 含两个窗口（`window` 为 `weekly`、`5h`），均有 `remaining_fraction`。本次 Gemini 组有 `reset_time`，Claude/GPT 组满额时为 `null`。
 
 [Antigravity 官方文档](https://antigravity.google/docs/models/)确认 Pro 计划中 Carbon 计入共享 Gemini 额度。本机 `/usage` 差值显示 Neon 同属 `Gemini Models` 池。Carbon 不作 Neon 的额度回落。
 
@@ -62,6 +62,6 @@ agy --dangerously-skip-permissions --disable-slash-commands --model gemini-4-neo
 
 ## 验证边界
 
-本次未调用 workflow、swarm、ACP 或远程环境，也未故意触发超时和额度耗尽。图像子调用须获准具体功能、服务、绝对输出路径和内部重试预算，按实际文件及内容验收。多代理及远程资源分别核对模型、数据、预算和启动授权，不能用作权限失败后的回退。
+未在 AGY 1.6.2 验证 workflow、swarm、ACP、远程环境、改图、强制超时和额度耗尽。图像子调用须获准具体功能、服务、绝对输出路径和内部重试预算，按实际文件及内容验收。多代理及远程资源分别核对模型、数据、预算和启动授权，不能用作权限失败后的回退。
 
 维护时只记录当前版本的结果，区分帮助核对和实际调用。获准后运行目标调用，核对退出码、返回字段和实际结果，再更新对应说明。未验证项单独标明。

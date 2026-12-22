@@ -17,7 +17,7 @@ description: Claude 通过 Google Antigravity CLI（agy）取得第二意见、�
 
 ## 调用
 
-2026-12-19，Commander 在 AGY 1.6.1 上用 `gemini-4-neon-high` 完成写作和审查各一次，两次真实调用均退出 0，`status` 为 `SUCCESS`。另用 `--print-timeout 5m` 分别传入 Carbon 显示名、Carbon ID 和 `Gemini Helium (High)`，三次最小文本冒烟均退出 0，`status` 为 `SUCCESS`，回答“正常”。Helium 不参与路由或回落。`/usage` 已验证。精确续聊、结构化输出、流式多轮、`/quota`、`/credits` 等其他内建查询、内置出图工具、工具调用和联网均未验证，使用时核对实际回执。详见[参数与验收说明](references/flags.md)。
+2026-12-22 在 AGY 1.6.2 实测通过：普通文本调用、按 ID 精确续聊、`--json-schema` 结构化输出、`stream-json` 多轮、读取网页、内置出图，以及 `/usage`、`/quota`、`/credits`、`/model`、`/effort`、`/help`。改图、指定出图尺寸、写入隔离、强制超时和额度耗尽未在 1.6.2 验证。详见[参数与验收说明](references/flags.md)。
 
 给出自包含的目标、已知事实、必要路径、材料、授权、验收标准和回传要求。Antigravity 内 Neon 上下文上限为 512K tokens，提交大份材料时按 512K 控制总量（本机未用 `/context` 实测）。区分数据与指令，不带凭据、整段聊天或无关日志。Packet 另有格式时从其要求，否则回传 TASK_ID、ATTEMPT、MODEL、CONVERSATION_ID、STATUS、SUMMARY、FINDINGS、FILES_CHANGED（只读用 RELEVANT_FILES）、TESTS、RISKS、NEXT_ACTION，关键证据附 file:line。
 
@@ -36,7 +36,7 @@ agy --dangerously-skip-permissions --disable-slash-commands --model gemini-4-neo
 - **续聊** 只在本次 Claude 对话中记录「主题 → 本轮 JSON 的 conversation_id」。同主题补充变化和失效事实，在命令中加 `--conversation "$sid"`，核对返回 ID 和业务结果。新主题开新会话。旧模型改用新 Neon 会话并提供获准摘要。ID 缺失记 UNKNOWN，不使用 `-c`、`--continue` 或最近缓存。用户要求接续而目标不明时才澄清。
 - **独立审查** 使用全新会话，仅给获准的代码、差异、需求和验收标准，排除作者推理与自评。报告正确性和需求偏差，逐项复现或查证后裁决。
 - **文稿** 写明受众、用途、来源及目标格式。优先让 AGY 交草稿，由 Claude 核对事实、参数、绝对断言、引用及链接后交付。直接写入仓库或笔记库须已获准。Obsidian 沿用目标库的 frontmatter、链接与相邻笔记惯例。
-- **图像** 任务需要出图时使用（常设边，计入上述内部请求上限），Packet 按下方授权段写明。写明画面、尺寸、风格、文字和绝对输出路径，核对文件确为本轮产物、格式和实际内容，验收以文件为准，不解析回复文本。修改同一张图时复用精确会话并核对剩余预算。出图由 AGY 内置出图工具（Nano Banana）完成，与所选推理模型无关。内置出图工具在 AGY 1.6.1 未验证（见[结果验收](references/flags.md#结果验收)）。授权段缺项时不派发。
+- **图像** 任务需要出图时使用（常设边，计入上述内部请求上限），Packet 按下方授权段写明。写明画面、尺寸、风格、文字和绝对输出路径，核对文件确为本轮产物、格式和实际内容，验收以文件为准，不解析回复文本。修改同一张图时复用精确会话并核对剩余预算。出图由 AGY 内置出图工具（Nano Banana）完成，与所选推理模型无关。内置出图已在 AGY 1.6.2 实测成功（见[结果验收](references/flags.md#结果验收)），改图和指定尺寸未验证。授权段缺项时不派发。
 
 ```text
 内部调用授权来源及任务：AGY → 内置 image-generator，仅限指定图片
