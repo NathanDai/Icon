@@ -18,6 +18,6 @@ sips -g pixelWidth -g pixelHeight -g hasAlpha quantumult/service.png
 file quantumult/service.png
 ```
 
-脚本依赖 macOS `sips`，默认 144×144，校验尺寸和 Alpha 通道后替换目标。还需查看成图，确认背景透明、主体清晰且无裁切、变形或角落缩图。失败时先检查原图、画布和 `viewBox`。
+脚本依赖 macOS `sips`，按比例缩放并居中补透明边，默认输出 144×144。校验尺寸和 Alpha 通道后替换目标。还需查看成图，确认背景透明、主体清晰且无裁切、变形或角落缩图。失败时先检查原图、画布和 `viewBox`。
 
 README 预览使用相对路径 `![service](quantumult/service.png)`，直链使用 `https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/service.png`。新增时避免重复行，刷新时仅修正不一致的条目。交付说明来源、实际文件和验证结果，本地完成不代表远程已更新。

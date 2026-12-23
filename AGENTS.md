@@ -2,7 +2,7 @@
 
 ## Project Scope
 
-This repository stores icon and image assets. Keep changes focused on the requested asset files, `README.md`, and related project-local skill instructions.
+This repository stores icon and image assets, Clash rule providers, and project-local skills. Keep changes focused on the files relevant to the request.
 
 ## Icon Conventions
 
@@ -19,7 +19,7 @@ Use the project-local skill at `skills/quantumult-icon-assets/` when adding or r
 Typical command:
 
 ```bash
-python3 skills/quantumult-icon-assets/scripts/render_svg_icon.py \
+conda run -n py312 python skills/quantumult-icon-assets/scripts/render_svg_icon.py \
   --source https://icons.getbootstrap.com/assets/icons/openai.svg \
   --out quantumult/openai.png
 ```

@@ -2,9 +2,11 @@
 # Behavior: classical (支持 DOMAIN-SUFFIX, DOMAIN-KEYWORD, DOMAIN, IP-CIDR 等)
 # 在线直链: https://raw.githubusercontent.com/NathanDai/Icon/main/clash/rules.yaml
 
-payload:
-  # 示例规则：
-  # - DOMAIN-SUFFIX,example.com
-  # - DOMAIN-KEYWORD,example
-  # - DOMAIN,example.org
-  # - IP-CIDR,192.168.1.0/24
+payload: []
+
+# 添加规则时，将 `payload: []` 改为下方的列表并去掉每行开头的 `# `。
+# payload:
+#   - DOMAIN-SUFFIX,example.com
+#   - DOMAIN-KEYWORD,example
+#   - DOMAIN,example.org
+#   - IP-CIDR,192.168.1.0/24

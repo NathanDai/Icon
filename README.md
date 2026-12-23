@@ -48,6 +48,7 @@
 | `clash/rules.yaml` | 自定义规则集模板，当前未包含有效规则 | `https://raw.githubusercontent.com/NathanDai/Icon/main/clash/rules.yaml` |
 | `clash/igpandi.yaml` | IGPANDI、P&I 俱乐部及相关网站规则集 | `https://raw.githubusercontent.com/NathanDai/Icon/main/clash/igpandi.yaml` |
 | `clash/owndirect.yaml` | 自用直连规则集，包含域名及 IP 精确匹配规则 | `https://raw.githubusercontent.com/NathanDai/Icon/main/clash/owndirect.yaml` |
+| `clash/ownproxy.yaml` | 自用代理规则集，按域名后缀匹配 | `https://raw.githubusercontent.com/NathanDai/Icon/main/clash/ownproxy.yaml` |
 | `clash/zai.yaml` | 智谱 / Z.ai 相关域名规则集 | `https://raw.githubusercontent.com/NathanDai/Icon/main/clash/zai.yaml` |
 
 规则集使用 `behavior: classical`，实际分流策略由主配置的 `RULE-SET` 引用指定；使用 `owndirect.yaml` 实现直连时，应指定 `DIRECT`。

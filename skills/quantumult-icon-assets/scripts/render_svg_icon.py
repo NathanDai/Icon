@@ -72,7 +72,8 @@ def render_with_sips(source: Path, out: Path, size: int) -> None:
         raise RuntimeError("macOS sips is required to render SVG files")
 
     subprocess.run(
-        [sips, "-s", "format", "png", "-z", str(size), str(size), str(source), "--out", str(out)],
+        [sips, "-s", "format", "png", "-Z", str(size), "-p", str(size), str(size),
+         str(source), "--out", str(out)],
         check=True,
         stdout=subprocess.DEVNULL,
     )
