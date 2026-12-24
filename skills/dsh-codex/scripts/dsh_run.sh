@@ -60,16 +60,16 @@ mkdir "$run"
   printf '%s\n' '- id: agent-default-model' '  config:' '    provider: deepseek-official' \
     "    model: $model" "    reasoningEffort: \"$effort\""
   # Full permissions: shell, file writes, search and web stay on. Off: retries, titles, compaction,
-  # telemetry and inventory uploads, skill discovery, and sub-agents (budget is counted per run).
+  # telemetry and inventory uploads, skill discovery, sub-agent tools and automatic goal rounds.
   for id in session-title-llm llm-retry compaction-basic command-compact session-telemetry-otel otel \
     session-log-deepseek plugin-package-inventory-deepseek \
     agent-instructions skill-filesystem upstream-skills tool-skill \
     tool-subagent tool-subagent-fork tool-subagent-control \
-    tool-agent-team tool-workflow tool-jobs; do
+    tool-agent-team tool-jobs \
+    goal goal-round-driver tool-goal command-goal; do
     printf '%s\n' "- id: $id" '  disabled: true'
   done
-  cat <<'EOF'
-- id: tool-bash
+  printf '%s\n' '- id: tool-bash
   config:
     enableRunInBackground: false
 - id: tool-fs
@@ -78,8 +78,7 @@ mkdir "$run"
     readImage: true
     write: true
     edit: true
-    applyPatch: true
-EOF
+    applyPatch: true'
 } > "$run/dispatch.yml"
 # SAFETY-PREAMBLE-BEGIN
 # Fixed Chinese safety preamble prepended to every turn (first and follow-up).

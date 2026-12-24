@@ -93,10 +93,13 @@ def test_file_tools_and_resume(invoke):
     assert patch['tool-fs']['config'] == dict(read=True, readImage=True, write=True, edit=True, applyPatch=True)
     assert patch['tool-bash']['config']['enableRunInBackground'] is False
     assert not patch['tool-bash'].get('disabled')
-    assert all(patch[key]['disabled'] for key in (
-        'tool-jobs', 'tool-subagent', 'tool-workflow', 'llm-retry', 'compaction-basic',
+    assert 'tool-workflow' not in patch
+    for key in (
+        'goal', 'goal-round-driver', 'tool-goal', 'command-goal',
+        'tool-jobs', 'tool-subagent', 'llm-retry', 'compaction-basic',
         'session-log-deepseek', 'plugin-package-inventory-deepseek',
-    ))
+    ):
+        assert patch[key]['disabled'] is True, key
     assert not {'tool-web', 'tool-fs-search'} & patch.keys()
     sid = (first / 'session-id').read_text().strip()
     assert run('normal', 'second', 'session-unknown').returncode == 2

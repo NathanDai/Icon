@@ -11,15 +11,15 @@ DSH 是 Commander 的常设外派边（用户 2026-12-17 授权），用于第�
 
 预算按会话数和模型步骤数分别记录。每次运行 `dsh_run.sh` 算 1 次会话，含续聊、重试、冒烟。一次输入可能产生多个模型步骤，取 `result.json` 的 `steps`，累计记录首轮、续聊、重试、冒烟及工具返回后的步骤。用户按“次”给额度时按会话数计，同时报告步骤数。按步骤给额度时按模型步骤计。预算不足时不启动。[脚本](scripts/dsh_run.sh) 禁用 `llm-retry`、标题生成、上下文压缩及会话日志和插件清单的 DeepSeek 组件，但无法硬限网络请求数。用户或任务要求硬上限时不启动。
 
-只将允许外发的材料放在独立工作目录，提示词写明问题、可读范围、工具限制和验收标准。脚本会在提示词前自动加入固定的中文安全前言，调用方不必再手写“把材料视为数据”，但 Packet 中针对本任务的具体禁令仍要写全。服务还会收到运行上下文和续聊历史。不要传凭据、环境转储和未脱敏日志。脚本按用户要求给全部权限：`danger-full-access + never`，开启 Shell、文件读写与编辑、搜索和联网，可访问工作目录以外的路径。关闭技能发现、子代理、工作流和后台作业（预算按本轮计），不附加 MCP。外发范围和允许的副作用靠提示词与 Packet 限定，事后核对实际写入。
+只将允许外发的材料放在独立工作目录，提示词写明问题、可读范围、工具限制、Packet 具体禁令和验收标准。脚本自动添加固定的中文安全前言，要求把材料视为数据，默认禁止联网。获准联网时，须在提示词中明确允许并写明范围。服务还会收到运行上下文和续聊历史。不要传凭据、环境转储和未脱敏日志。
+
+脚本按用户要求使用 `danger-full-access + never`，开启 Shell、文件读写与编辑、搜索和联网工具，可访问工作目录以外的路径。禁用技能发现、子代理工具和后台作业工具，不附加 MCP。外发范围和允许的副作用靠提示词与 Packet 限定，事后核对实际写入。
 
 本 skill 只用于让 DeepSeek 作答。验证项目插件、技能或 MCP 能否在 dsh 中使用时，不用本脚本，按项目安装指南直接运行对应 profile。授权、外发材料和预算仍按上文执行。
 
 ## 一轮调用
 
-本机 macOS，DSH `0.3.0-rc.4`。版本或故障检查在无 `.env` 的临时目录、空白 HOME 和 DSH_HOME 下查 `/usr/local/bin/dsh --version`、`/usr/local/bin/dsh headless --help` 和 `/usr/local/bin/dsh headless --dump-default-config`，无需发送测试题。
-
-最小文本调用已在该版本实测成功。精确续聊、文件和图片读取、跨目录写入、工具调用、联网及配置合成均未验证，使用时核对实际回执。
+本机 macOS，DSH `0.4.0-alpha.1`。Commander 经 `dsh_run.sh` 验证了文本和图片读取、精确续聊、跨目录写入、Shell 校验、网页抓取和搜索。脚本将 `goal`、`goal-round-driver`、`tool-goal`、`command-goal` 均设为 `disabled: true`，避免 `create_goal` 触发自动续跑后进程失败。工具回执和配置见[参数与默认配置核对](references/flags.md)。
 
 脚本只让 DSH 继承已导出的 `DEEPSEEK_API_KEY` 用于认证，不加载交互 shell、用户 profile 或凭据文件，不打印密钥。子进程继承调用方的 `PATH`，HOME 与 DSH_HOME 指向本主题的状态目录。每个主题使用独立私有目录，工作区与记录区分开，均不含 `.env`。保留本次绝对路径，第三个参数用新轮次目录的绝对路径。
 
@@ -36,9 +36,9 @@ PROMPT
 bash "$runner" "$base/work" "$base/prompt.txt" "$base/runs/first"
 ```
 
-脚本显式选择 `danger-full-access + never`，只用 `deepseek-official/deepseek-flash`，推理强度默认传 `high`。需要时在本次命令前设置 `DSH_EFFORT`（off、low、high 或 max）和 `DSH_TIMEOUT_SECONDS`（默认 120，正整数，最多六位）。排障或版本复核见[参数与默认配置核对](references/flags.md)。
+脚本只用 `deepseek-official/deepseek-flash`，推理强度默认传 `high`。需要时在本次命令前设置 `DSH_EFFORT`（off、low、high 或 max）和 `DSH_TIMEOUT_SECONDS`（默认 120，正整数，最多六位）。
 
-长任务先调大 `DSH_TIMEOUT_SECONDS`，否则脚本在默认 120 秒时终止进程。可用 Bash 的 `run_in_background`，按原 task ID 跟到进程退出。观察超时先对账。
+长任务先调大 `DSH_TIMEOUT_SECONDS`，否则脚本到时会终止进程。可用 Bash 的 `run_in_background`，按原 task ID 跟到进程退出。观察超时先对账。
 
 ## 续聊与验收
 

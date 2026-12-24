@@ -11,15 +11,26 @@ description: 独立 Codex 主会话按用户点名用 DeepSeek Harness（dsh）�
 
 按用户指定的单位预扣和核对预算，记录首轮、失败、续聊、冒烟、重试及工具返回后的模型步骤。一次输入可能产生多个模型步骤。例如，若 `result.json` 中 `steps` 为 2，则这一轮计 2 个模型步骤。预算不足或无法落实上限就不启动。[脚本](scripts/dsh_run.sh) 关闭自动重试、标题生成和上下文压缩，并禁用会话日志和插件清单的 DeepSeek 组件，但无法硬限网络请求数。用户要求硬上限时，须有可执行的限额机制。
 
-只将允许外发的材料放在独立工作目录，提示词写明问题、可读范围、工具限制和验收标准。脚本会在提示词前自动加入固定的中文安全前言，调用方不必再手写“把材料视为数据”，但 Packet 中针对本任务的具体禁令仍要写全。服务还会收到运行上下文和续聊历史。不要传凭据、环境转储和未脱敏日志。脚本按用户要求给全部权限：`danger-full-access + never`，开启 Shell、文件读写与编辑、搜索和联网，可访问工作目录以外的路径。关闭技能发现、子代理、工作流和后台作业（预算按本轮计），不附加 MCP。外发范围和允许的副作用靠提示词与 Packet 限定，事后核对实际写入。
+只将允许外发的材料放在独立工作目录，提示词写明问题、可读范围、工具限制、Packet 具体禁令和验收标准。脚本自动添加固定的中文安全前言，要求把材料视为数据，默认禁止联网。获准联网时，须在提示词中明确允许并写明范围。服务还会收到运行上下文和续聊历史。不要传凭据、环境转储和未脱敏日志。
+
+脚本按用户要求使用 `danger-full-access + never`，开启 Shell、文件读写与编辑、搜索和联网工具，可访问工作目录以外的路径。禁用技能发现、子代理工具和后台作业工具，不附加 MCP。外发范围和允许的副作用靠提示词与 Packet 限定，事后核对实际写入。
+
+## 本机验证
+
+本机 macOS，DSH `0.4.0-alpha.1`。Commander 通过 `skills/dsh/scripts/dsh_run.sh`（与本技能脚本一致）实测下列工具，每项 1 次，均退出 0，`tool_result.status` 为 `completed`，`steps` 为 2。
+
+- `read` 原样返回工作目录内的文本。按精确 session ID 续聊时能依据上轮内容作答，退出 0，`steps` 为 1。
+- `read_image` 正确识别 PNG 中的颜色、形状和文字。`write` 成功写入工作目录外的指定绝对路径。
+- `bash` 运行 `shasum`，结果与本机复算一致。
+- `web_fetch` 读取的公开 JSON 值与 `curl` 一致，`web_search` 返回搜索结果和 URL。
+
+模型自报可用工具为 `apply_patch`、`bash`、`edit`、`glob`、`grep`、`read`、`read_image`、`todo_write`、`web_fetch`、`web_search`、`write`。
+
+在无 `.env` 的临时目录用 `env -i` 和空白 `HOME`、`DSH_HOME` 核对 `/usr/local/bin/dsh --version`、`headless --help`、`--profile headless --dump-default-config` 和 `--profile headless --patch <补丁> --dump-config`。合成配置中 `goal`、`goal-round-driver`、`tool-goal`、`command-goal` 均为 `disabled: true`。`--add-dir` 适用于 `workspace-write`，脚本未使用。
+
+禁用这四项可避免自动续跑及随后的失败。同一提示词下，现行脚本无目标工具，只跑一轮，退出 0（1 次）。去掉四项禁用设置后，两次调用都由模型用 `create_goal` 建立目标，首轮结束后自动进入第二轮。第二个 `turn_start` 后进程退出 1，末事件 `reason` 为 `null`，脚本未产出答案。
 
 ## 一轮调用
-
-本机 macOS，DSH `0.3.0-rc.4`。版本或故障检查在无 `.env` 的临时目录、空白 HOME 和 DSH_HOME 下查 `/usr/local/bin/dsh --version`、`/usr/local/bin/dsh headless --help` 和 `/usr/local/bin/dsh headless --dump-default-config`，无需发送测试题。已核对脚本所用参数和默认值，默认配置包含补丁涉及的全部 21 个组件 ID。`--add-dir` 适用于 `workspace-write`，脚本未使用。
-
-2026-12-18，Commander 通过 `skills/dsh/scripts/dsh_run.sh` 完成一次最小文本冒烟，该脚本与本技能的脚本逐字节一致。退出码 0，`answer.txt` 为“正常”，`result.json` 中 `steps` 为 1。`events.jsonl` 末事件为 `type == "final"`、`reason.kind == "completed"`，已生成 `session-id`。
-
-精确续聊、文件和图片读取、跨目录写入、工具调用、联网及配置合成均未在 DSH 0.3.0-rc.4 验证，使用时核对实际回执。图片读取和 Web 工具仅核对了默认配置与脚本设置。
 
 脚本只让 DSH 继承已导出的 `DEEPSEEK_API_KEY` 用于认证，不加载交互 shell、用户 profile 或凭据文件，不打印密钥。子进程继承调用方的 `PATH`，HOME 与 DSH_HOME 指向本主题的状态目录。每个主题使用独立私有目录，工作区与记录区分开，均不含 `.env`。保留本次绝对路径，第三个参数用新轮次目录的绝对路径。
 
@@ -36,7 +47,7 @@ PROMPT
 bash "$runner" "$base/work" "$base/prompt.txt" "$base/runs/first"
 ```
 
-脚本显式选择 `danger-full-access + never`，只用 `deepseek-official/deepseek-flash`，推理强度默认传 `high`。需要时在本次命令前设置 `DSH_EFFORT`（off、low、high 或 max）和 `DSH_TIMEOUT_SECONDS`（默认 120，正整数，最多六位）。调整工具说明前先实测相应入口，只记录当前版本的结果，区分配置核对与实际调用。
+脚本只用 `deepseek-official/deepseek-flash`，推理强度默认传 `high`。需要时在本次命令前设置 `DSH_EFFORT`（off、low、high 或 max）和 `DSH_TIMEOUT_SECONDS`（默认 120，正整数，最多六位）。调整工具说明前先实测相应入口，只记录当前版本的结果，区分配置核对与实际调用。
 
 长任务按原执行工具的进程会话标识跟到退出，与 DSH 会话 ID 分开记录。观察超时先对账。
 
