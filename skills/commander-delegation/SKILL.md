@@ -31,7 +31,7 @@ Claude Code 主会话负责派发与验收。Grok 只完成分配的角色和范
 - review 和 critique 支持 `--model` 和 `--effort low|medium|high`，不同于原生 CLI 的档位。保留 job、会话和日志标识。参数由调用方传递，不把模型选择写进任务正文。
 - review 取纯文本，critique 用 JSON 和 review schema。本机补丁从 `structuredOutput` 或 `text` 中取 JSON，不识别 `structured_output`。解析失败如实回报。
 - review 和 critique 经 A4 不传 `--sandbox`，经 A5 改用 `general-purpose`，与 `run --write` 一样带 `--always-approve`。只有 `run` 省略 `--write` 时传 `--sandbox read-only`。自动批准可能跳过非 Shell 的 ask 提示，包括 MCP。遵守 deny、Hook 与 Shell ask。macOS 子进程网络限制、进程内模型请求及 Web 访问均不可假定受隔离。不要因工具拒绝而提权、关沙箱或修改配置。文档问题可核对已锁定版本的官方资料，未取得的运行证据另列。
-- 日志静默、mtime 和锁龄都不能证明进程退出。本机 stop 补丁可能删除超过 10 秒的活锁。按精确 job 状态、启动命令、cwd 和 PID 核实持有者，不用模糊进程匹配。观察超时报告 `OBSERVATION_TIMEOUT` 或 `UNKNOWN`，不重派、不释放写权或清锁。停止既有任务须用户授权和精确 ID。Claude 会话结束时原生钩子可能取消其所属 job，不扩大清理范围。
+- 日志静默、mtime 和锁龄都不能证明进程退出。本机状态锁补丁按锁内 PID 判断持锁进程是否存活，进程已退出才清锁。仅在锁内没有有效 PID 时，才清理超过 10 秒的锁。按精确 job 状态、启动命令、cwd 和 PID 核实持有者，不用模糊进程匹配。观察超时报告 `OBSERVATION_TIMEOUT` 或 `UNKNOWN`，不重派、不释放写权或清锁。停止既有任务须用户授权和精确 ID。Claude 会话结束时原生钩子可能取消其所属 job，不扩大清理范围。
 
 ## 回传
 
