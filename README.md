@@ -24,7 +24,7 @@
 
 ### Quantumult X 与 Surge 策略组图标
 
-两个目录各有 15 枚同名图标，均为透明 PNG。
+两个目录各有 16 枚同名图标，均为透明 PNG。
 
 - Quantumult X 的 `[policy]` 使用 `img-url`。官方图标库样例为 108×108，本仓库按项目约定输出 144×144。[官方配置示例](https://github.com/crossutility/Quantumult-X/blob/master/sample.conf#L109-L110) · [官方图标库示例](https://github.com/crossutility/Quantumult-X/blob/master/icon-gallery.json)
 - Surge 的 `[Proxy Group]` 使用 `icon-url`。官方手册未在该参数下规定像素尺寸，本仓库沿用 128×128。[Surge 策略组参数](https://manual.nssurge.com/policy-groups/parameters.html#icon-url-mac-650)
@@ -38,6 +38,7 @@
 | 全球 | <img src="quantumult/global.png" alt="全球" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/global.png) | <img src="surge/global.png" alt="全球" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/surge/global.png) |
 | ProxyUS（美国） | <img src="quantumult/proxyus.png" alt="ProxyUS（美国）" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/proxyus.png) | <img src="surge/proxyus.png" alt="ProxyUS（美国）" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/surge/proxyus.png) |
 | ProxyJP（日本） | <img src="quantumult/proxyjp.png" alt="ProxyJP（日本）" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/proxyjp.png) | <img src="surge/proxyjp.png" alt="ProxyJP（日本）" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/surge/proxyjp.png) |
+| ProxyLB（负载均衡） | <img src="quantumult/proxylb.png" alt="ProxyLB（负载均衡）" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/proxylb.png) | <img src="surge/proxylb.png" alt="ProxyLB（负载均衡）" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/surge/proxylb.png) |
 | 全球影音 | <img src="quantumult/globaltv.png" alt="全球影音" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/globaltv.png) | <img src="surge/globaltv.png" alt="全球影音" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/surge/globaltv.png) |
 | 兜底 | <img src="quantumult/final.png" alt="兜底" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/final.png) | <img src="surge/final.png" alt="兜底" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/surge/final.png) |
 | Home2 回家 | <img src="quantumult/home2.png" alt="Home2 回家" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/home2.png) | <img src="surge/home2.png" alt="Home2 回家" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/surge/home2.png) |
