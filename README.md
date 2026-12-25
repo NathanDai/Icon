@@ -22,22 +22,30 @@
 | `finch2_avatar_refined.png` | <img src="finch2_avatar_refined.png" alt="finch2_avatar_refined" width="200"> | [原图](https://raw.githubusercontent.com/NathanDai/Icon/main/finch2_avatar_refined.png) | Finch 头像 2（refined 版本） |
 | `vlcsnap.png` | <img src="vlcsnap.png" alt="vlcsnap" width="200"> | [原图](https://raw.githubusercontent.com/NathanDai/Icon/main/vlcsnap.png) | 图片资源（200×113） |
 
-### Quantumult 图标
+### Quantumult X 与 Surge 策略组图标
 
-存放于 `quantumult/`，统一使用 144×144、带 Alpha 通道的 PNG。
+两个目录各有 13 枚同名图标，均为透明 PNG。
 
-| 图标文件 | 预览 | 在线直链 | 说明 |
-| :--- | :---: | :--- | :--- |
-| `quantumult/anthropic.png` | ![anthropic](quantumult/anthropic.png) | `https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/anthropic.png` | Anthropic 图标 |
-| `quantumult/openai.png` | ![openai](quantumult/openai.png) | `https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/openai.png` | OpenAI 图标 |
-| `quantumult/domestic.png` | ![domestic](quantumult/domestic.png) | `https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/domestic.png` | Domestic 图标 |
-| `quantumult/asiantv.png` | ![asiantv](quantumult/asiantv.png) | `https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/asiantv.png` | AsianTV 图标 |
-| `quantumult/global.png` | ![global](quantumult/global.png) | `https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/global.png` | Global 图标 |
-| `quantumult/globaltv.png` | ![globaltv](quantumult/globaltv.png) | `https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/globaltv.png` | GlobalTV 图标 |
-| `quantumult/final.png` | ![final](quantumult/final.png) | `https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/final.png` | Final 图标 |
-| `quantumult/home2.png` | ![home2](quantumult/home2.png) | `https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/home2.png` | HOME2 回家图标 |
-| `quantumult/home3.png` | ![home3](quantumult/home3.png) | `https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/home3.png` | HOME3 回家图标 |
-| `quantumult/home4.png` | ![home4](quantumult/home4.png) | `https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/home4.png` | HOME4 回家图标 |
+- Quantumult X 的 `[policy]` 使用 `img-url`。官方图标库样例为 108×108，本仓库按项目约定输出 144×144。[官方配置示例](https://github.com/crossutility/Quantumult-X/blob/master/sample.conf#L109-L110) · [官方图标库示例](https://github.com/crossutility/Quantumult-X/blob/master/icon-gallery.json)
+- Surge 的 `[Proxy Group]` 使用 `icon-url`。官方手册未在该参数下规定像素尺寸，本仓库沿用 128×128。[Surge 策略组参数](https://manual.nssurge.com/policy-groups/parameters.html#icon-url-mac-650)
+
+| 用途 | Quantumult X · 144×144 | Surge · 128×128 |
+| :--- | :--- | :--- |
+| Anthropic | <img src="quantumult/anthropic.png" alt="Anthropic" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/anthropic.png) | <img src="surge/anthropic.png" alt="Anthropic" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/surge/anthropic.png) |
+| OpenAI | <img src="quantumult/openai.png" alt="OpenAI" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/openai.png) | <img src="surge/openai.png" alt="OpenAI" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/surge/openai.png) |
+| 国内 | <img src="quantumult/domestic.png" alt="国内" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/domestic.png) | <img src="surge/domestic.png" alt="国内" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/surge/domestic.png) |
+| 亚洲影音 | <img src="quantumult/asiantv.png" alt="亚洲影音" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/asiantv.png) | <img src="surge/asiantv.png" alt="亚洲影音" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/surge/asiantv.png) |
+| 全球 | <img src="quantumult/global.png" alt="全球" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/global.png) | <img src="surge/global.png" alt="全球" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/surge/global.png) |
+| 全球影音 | <img src="quantumult/globaltv.png" alt="全球影音" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/globaltv.png) | <img src="surge/globaltv.png" alt="全球影音" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/surge/globaltv.png) |
+| 兜底 | <img src="quantumult/final.png" alt="兜底" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/final.png) | <img src="surge/final.png" alt="兜底" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/surge/final.png) |
+| Home2 回家 | <img src="quantumult/home2.png" alt="Home2 回家" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/home2.png) | <img src="surge/home2.png" alt="Home2 回家" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/surge/home2.png) |
+| Home3 回家 | <img src="quantumult/home3.png" alt="Home3 回家" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/home3.png) | <img src="surge/home3.png" alt="Home3 回家" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/surge/home3.png) |
+| Home4 回家 | <img src="quantumult/home4.png" alt="Home4 回家" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/home4.png) | <img src="surge/home4.png" alt="Home4 回家" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/surge/home4.png) |
+| Home5 回家 | <img src="quantumult/home5.png" alt="Home5 回家" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/home5.png) | <img src="surge/home5.png" alt="Home5 回家" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/surge/home5.png) |
+| 公司 | <img src="quantumult/company.png" alt="公司" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/company.png) | <img src="surge/company.png" alt="公司" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/surge/company.png) |
+| 杭州（雷峰塔与西湖） | <img src="quantumult/hz.png" alt="杭州（雷峰塔与西湖）" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/quantumult/hz.png) | <img src="surge/hz.png" alt="杭州（雷峰塔与西湖）" width="56"> [PNG](https://raw.githubusercontent.com/NathanDai/Icon/main/surge/hz.png) |
+
+策略组图案为原创矢量绘制。OpenAI 和 Anthropic 图标使用各自提供的官方标志。[OpenAI 品牌指南](https://openai.com/brand/) · [Anthropic 媒体素材](https://www.anthropic.com/press-kit)
 
 ## Clash 规则文件
 
@@ -55,8 +63,8 @@
 
 ## 使用说明
 
-1. **新增图标**：通用图标与图片放在根目录，Quantumult 专用图标放在 `quantumult/`；新增后更新本文件中对应的列表、预览及在线直链。
-2. **Quantumult 规格**：优先使用 SVG 等矢量源渲染为 144×144、带 Alpha 通道的 PNG，避免放大小尺寸位图；具体流程见[图标资源技能说明](skills/quantumult-icon-assets/SKILL.md)。
+1. 通用图标与图片放在根目录。新增策略组图标时，在 `quantumult/` 和 `surge/` 各保留一份同名 PNG，并更新上表的预览及直链。
+2. 策略组图标优先从 SVG 渲染。Quantumult X 使用 144×144、Surge 使用 128×128，两者均保留 Alpha 通道。渲染流程见[图标资源技能说明](skills/quantumult-icon-assets/SKILL.md)。
 3. **Clash 规则**：在 `clash/` 目录下添加 YAML 格式规则文件，通过主配置的 `rule-providers` 和 `RULE-SET` 引用；配置示例见 [Clash 使用说明](clash/README.md)。
 4. **命名规范**：使用小写字母、数字、连字符或下划线，例如 `custom-icon.png` 或 `custom_rules.yaml`。
 5. **在线直链**：表格中的 Raw URL 指向 GitHub `main` 分支；新增或修改的资源需推送到该分支后，远程引用才能获取更新。
