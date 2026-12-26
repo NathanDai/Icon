@@ -1,13 +1,13 @@
 ---
 name: dsh
-description: Claude Commander 按常设授权用本机 DeepSeek Harness（dsh）取第二意见、核对材料、在 Writer/Reviewer 链末位做非高风险回落审查，或续聊。仅提到 DeepSeek API 或插件安装时不触发外派。
+description: 仅在用户点名使用 dsh 或 DeepSeek Harness 时触发。Claude Commander 可取第二意见、核对材料或续聊。仅提到 DeepSeek API 或插件安装时不触发外派。
 ---
 
 # Claude 调用 DeepSeek Harness
 
 ## 授权与材料
 
-DSH 是 Commander 的常设外派边（用户 2026-12-17 授权），用于第二意见、材料核对和 Writer/Reviewer 链末位回落（仅非高风险）。每任务默认 40 个模型步骤，这是事后审计软限：每轮结束后累计核对，达到后不再启动新一轮。用户另给预算时从其要求。公司和个人项目的代码、文档均可外发；凭据、密钥文件内容、生产或客户数据、未脱敏日志不外发。受派 worker 不自行开辟调用路径。把输出作为候选意见，由 Claude 核实证据。代码实现和修复沿用 Commander 的路由。
+仅当用户点名使用 dsh 或 DeepSeek Harness 时，Commander 才可调用。不作常设外派或审查回落。每任务默认 40 个模型步骤，这是事后审计软限：每轮结束后累计核对，达到后不再启动新一轮。用户另给预算时从其要求。公司和个人项目的代码、文档均可外发；凭据、密钥文件内容、生产或客户数据、未脱敏日志不外发。受派 worker 不自行开辟调用路径。把输出作为候选意见，由 Claude 核实证据。代码实现和修复沿用 Commander 的路由。
 
 预算按会话数和模型步骤数分别记录。每次运行 `dsh_run.sh` 算 1 次会话，含续聊、重试、冒烟。一次输入可能产生多个模型步骤，取 `result.json` 的 `steps`，累计记录首轮、续聊、重试、冒烟及工具返回后的步骤。用户按“次”给额度时按会话数计，同时报告步骤数。按步骤给额度时按模型步骤计。预算不足时不启动。[脚本](scripts/dsh_run.sh) 禁用 `llm-retry`、标题生成、上下文压缩及会话日志和插件清单的 DeepSeek 组件，但无法硬限网络请求数。用户或任务要求硬上限时不启动。
 
