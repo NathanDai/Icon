@@ -17,18 +17,18 @@ description: 独立 Codex 主会话按用户点名用 DeepSeek Harness（dsh）�
 
 ## 本机验证
 
-本机 macOS，DSH `0.4.0-alpha.1`。Commander 通过 `skills/dsh/scripts/dsh_run.sh`（与本技能脚本一致）实测下列工具，每项 1 次，均退出 0，`tool_result.status` 为 `completed`，`steps` 为 2。
+本机 macOS，DSH `0.4.0-rc.1`。Commander 通过 `skills/dsh/scripts/dsh_run.sh`（与本技能脚本一致）实测下列工具，每项 1 次，均退出 0，`tool_result.status` 为 `completed`，`steps` 为 2。
 
 - `read` 原样返回工作目录内的文本。按精确 session ID 续聊时能依据上轮内容作答，退出 0，`steps` 为 1。
 - `read_image` 正确识别 PNG 中的颜色、形状和文字。`write` 成功写入工作目录外的指定绝对路径。
 - `bash` 运行 `shasum`，结果与本机复算一致。
 - `web_fetch` 读取的公开 JSON 值与 `curl` 一致，`web_search` 返回搜索结果和 URL。
 
-模型自报可用工具为 `apply_patch`、`bash`、`edit`、`glob`、`grep`、`read`、`read_image`、`todo_write`、`web_fetch`、`web_search`、`write`。
+用本地假接口查看脚本发出的请求，其中的工具为 `apply_patch`、`bash`、`edit`、`glob`、`grep`、`read`、`read_image`、`todo_write`、`web_fetch`、`web_search`、`write`。
 
 在无 `.env` 的临时目录用 `env -i` 和空白 `HOME`、`DSH_HOME` 核对 `/usr/local/bin/dsh --version`、`headless --help`、`--profile headless --dump-default-config` 和 `--profile headless --patch <补丁> --dump-config`。合成配置中 `goal`、`goal-round-driver`、`tool-goal`、`command-goal` 均为 `disabled: true`。`--add-dir` 适用于 `workspace-write`，脚本未使用。
 
-禁用这四项可避免自动续跑及随后的失败。同一提示词下，现行脚本无目标工具，只跑一轮，退出 0（1 次）。去掉四项禁用设置后，两次调用都由模型用 `create_goal` 建立目标，首轮结束后自动进入第二轮。第二个 `turn_start` 后进程退出 1，末事件 `reason` 为 `null`，脚本未产出答案。
+禁用这四项可避免自动续跑及随后的失败。同一提示词下，现行脚本无目标工具，只跑一轮，退出 0（1 次）。去掉四项禁用设置后（1 次），模型用 `create_goal` 建立目标，首轮结束后自动进入第二轮。第二个 `turn_start` 后进程退出 1，末事件 `reason` 为 `null`，脚本未产出答案。
 
 ## 一轮调用
 

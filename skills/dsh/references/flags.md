@@ -1,4 +1,4 @@
-# DeepSeek Harness 0.4.0-alpha.1 参数与默认配置核对
+# DeepSeek Harness 0.4.0-rc.1 参数与默认配置核对
 
 ## 工具与续聊
 
@@ -9,7 +9,7 @@ Commander 通过 `dsh_run.sh` 实测下列工具，每项 1 次，均退出 0，
 - `bash` 运行 `shasum`，结果与本机复算一致。
 - 安全前言默认禁止联网。获准后须在提示词中明确允许联网。`web_fetch` 读取的公开 JSON 值与 `curl` 一致，`web_search` 返回搜索结果和 URL。
 
-模型自报可用工具为 `apply_patch`、`bash`、`edit`、`glob`、`grep`、`read`、`read_image`、`todo_write`、`web_fetch`、`web_search`、`write`。
+用本地假接口查看脚本发出的请求，其中的工具为 `apply_patch`、`bash`、`edit`、`glob`、`grep`、`read`、`read_image`、`todo_write`、`web_fetch`、`web_search`、`write`。
 
 ## 入口与参数
 
@@ -23,7 +23,7 @@ Commander 通过 `dsh_run.sh` 实测下列工具，每项 1 次，均退出 0，
 
 默认层启用 `goal`、`goal-round-driver`、`tool-goal` 和 `command-goal`。安装包中，`goal` 提供 `goals` 服务，后三者分别依赖它调度后续轮次、提供模型工具和注册命令。脚本将四项一并设为 `disabled: true`。默认层没有 `tool-workflow`，补丁不引用它。
 
-禁用这四项可避免自动续跑及随后的失败。同一提示词下，现行脚本无目标工具，只跑一轮，退出 0（1 次）。去掉四项禁用设置后，两次调用都由模型用 `create_goal` 建立目标，首轮结束后自动进入第二轮。第二个 `turn_start` 后进程退出 1，末事件 `reason` 为 `null`，脚本未产出答案。
+禁用这四项可避免自动续跑及随后的失败。同一提示词下，现行脚本无目标工具，只跑一轮，退出 0（1 次）。去掉四项禁用设置后（1 次），模型用 `create_goal` 建立目标，首轮结束后自动进入第二轮。第二个 `turn_start` 后进程退出 1，末事件 `reason` 为 `null`，脚本未产出答案。
 
 | 项目 | 默认值与脚本行为 |
 | --- | --- |

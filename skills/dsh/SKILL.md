@@ -19,7 +19,7 @@ description: 仅在用户点名使用 dsh 或 DeepSeek Harness 时触发。Claud
 
 ## 一轮调用
 
-本机 macOS，DSH `0.4.0-alpha.1`。Commander 经 `dsh_run.sh` 验证了文本和图片读取、精确续聊、跨目录写入、Shell 校验、网页抓取和搜索。脚本将 `goal`、`goal-round-driver`、`tool-goal`、`command-goal` 均设为 `disabled: true`，避免 `create_goal` 触发自动续跑后进程失败。工具回执和配置见[参数与默认配置核对](references/flags.md)。
+本机 macOS，DSH `0.4.0-rc.1`。Commander 经 `dsh_run.sh` 验证了文本和图片读取、精确续聊、跨目录写入、Shell 校验、网页抓取和搜索。脚本将 `goal`、`goal-round-driver`、`tool-goal`、`command-goal` 均设为 `disabled: true`，避免 `create_goal` 触发自动续跑后进程失败。工具回执和配置见[参数与默认配置核对](references/flags.md)。
 
 脚本只让 DSH 继承已导出的 `DEEPSEEK_API_KEY` 用于认证，不加载交互 shell、用户 profile 或凭据文件，不打印密钥。子进程继承调用方的 `PATH`，HOME 与 DSH_HOME 指向本主题的状态目录。每个主题使用独立私有目录，工作区与记录区分开，均不含 `.env`。保留本次绝对路径，第三个参数用新轮次目录的绝对路径。
 
